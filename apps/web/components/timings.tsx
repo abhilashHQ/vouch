@@ -1,19 +1,19 @@
 import { millis } from '@/lib/format';
 
 const LABELS: Record<string, string> = {
-  clone: 'Clone repo',
-  cacheKey: 'Hash manifests',
-  resume: 'Check kept sandbox',
-  sandbox: 'Start sandbox',
-  copy: 'Copy repo in',
+  clone: 'Clone the repo',
+  cacheKey: 'Read the manifests',
+  resume: 'Resume the sandbox',
+  sandbox: 'Start the sandbox',
+  copy: 'Copy the repo in',
   apply: 'Apply previous turn',
-  cacheRestore: 'Restore cached deps',
-  install: 'Install deps',
-  cacheSave: 'Save deps to cache',
+  cacheRestore: 'Restore dependencies',
+  install: 'Install dependencies',
+  cacheSave: 'Cache dependencies',
   agent: 'Agent',
-  verifySandbox: 'Prepare clean sandbox',
-  verify: 'Run tests',
-  diff: 'Collect diff',
+  verifySandbox: 'Start a clean sandbox',
+  verify: 'Run the tests',
+  diff: 'Collect the diff',
 };
 
 export function Timings({ timings }: { timings: { phase: string; ms: number }[] }) {
@@ -21,22 +21,21 @@ export function Timings({ timings }: { timings: { phase: string; ms: number }[] 
   const total = timings.reduce((n, t) => n + t.ms, 0);
 
   return (
-    <div className="grid grid-cols-[6.5rem_1fr_3.5rem] sm:grid-cols-[10rem_1fr_4rem] items-center gap-x-3 gap-y-1.5 text-sm">
+    <dl className="grid grid-cols-[minmax(0,136px)_minmax(0,1fr)_56px] items-center gap-x-3 gap-y-2 tabular-nums sm:grid-cols-[176px_minmax(0,1fr)_64px]">
       {timings.map(({ phase, ms }) => (
         <div key={phase} className="contents">
-          <span className="text-muted">{LABELS[phase] ?? phase}</span>
-          <div className="h-2 rounded-full bg-surface-2">
+          <dt className="truncate">{LABELS[phase] ?? phase}</dt>
+          <dd aria-hidden className="h-2 overflow-hidden rounded-xs bg-hover">
             <div
-              className="h-2 rounded-full bg-fg/55"
+              className="h-full rounded-xs bg-brand-line"
               style={{ width: `${(ms / longest) * 100}%` }}
             />
-          </div>
-          <span className="text-right font-mono text-xs">{millis(ms)}</span>
+          </dd>
+          <dd className="text-right text-muted">{millis(ms)}</dd>
         </div>
       ))}
-      <span className="font-medium">Total</span>
-      <span />
-      <span className="text-right font-mono text-xs font-medium">{millis(total)}</span>
-    </div>
+      <dt className="font-medium">Total</dt>
+      <dd className="col-start-3 text-right font-medium">{millis(total)}</dd>
+    </dl>
   );
 }

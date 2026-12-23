@@ -1,38 +1,58 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { FolderGit2 } from 'lucide-react';
+import { BrandLogo } from '@/components/brand-logo';
+import { PageBar } from '@/components/page-bar';
+import { Section } from '@/components/section';
 import { SettingsForm } from '@/components/settings-form';
 import { getSettings, listRepos } from '@/lib/api';
-import { button } from '@/lib/ui';
+import { APP_NAME } from '@/lib/brand';
+import { button, panel } from '@/lib/ui';
+
+export const metadata: Metadata = { title: 'Settings' };
 
 async function Model() {
   const res = await getSettings();
-  if (!res.ok) return <p className="text-sm text-bad">Can&apos;t load settings ({res.status}).</p>;
+  if (!res.ok) {
+    return (
+      <p role="alert" className="text-bad">
+        {res.body.message ?? `Can't load settings (${res.status}).`}
+      </p>
+    );
+  }
   return <SettingsForm settings={res.data.settings} />;
 }
+
+/** The App's name on GitHub, which is whatever its owner registered it as. */
+const appSlug = (installUrl: string) => /\/apps\/([^/]+)/.exec(installUrl)?.[1];
 
 async function GitHub() {
   const res = await listRepos();
   if (!res.ok) {
     return (
-      <p className="text-sm text-muted">
-        {res.body.message ?? `Can't reach GitHub (${res.status}).`}
-      </p>
+      <p className="text-muted">{res.body.message ?? `Can't reach GitHub (${res.status}).`}</p>
     );
   }
   const { repos, installUrl } = res.data;
+  const slug = appSlug(installUrl);
   return (
-    <div className="grid grid-cols-1 gap-4">
-      <p className="text-sm text-muted">
-        the vouch GitHub App can see {repos.length} {repos.length === 1 ? 'repo' : 'repos'}. pick
-        them from the new chat box.
+    <>
+      <p className="-mt-3 text-muted">
+        {APP_NAME}&apos;s GitHub App{slug && ` (${slug})`} can see{' '}
+        {repos.length === 0
+          ? 'no repos yet'
+          : `${repos.length} ${repos.length === 1 ? 'repo' : 'repos'}`}
+        .
       </p>
       {repos.length > 0 && (
-        <ul className="grid grid-cols-1 gap-px rounded-xl border border-line p-1">
+        <ul className={panel}>
           {repos.map((r) => (
-            <li key={r.fullName} className="flex h-8 items-center gap-2.5 rounded-lg px-2.5">
-              <FolderGit2 className="size-4 shrink-0 text-muted" />
-              <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{r.fullName}</span>
-              {r.private && <span className="text-[11px] text-faint">private</span>}
+            <li
+              key={r.fullName}
+              className="flex h-9 items-center gap-2 border-t border-line px-4 first:border-t-0"
+            >
+              <BrandLogo name="github" size={16} />
+              <span className="min-w-0 flex-1 truncate font-mono text-xs">{r.fullName}</span>
+              <span className="text-xs text-muted">{r.private ? 'Private' : 'Public'}</span>
             </li>
           ))}
         </ul>
@@ -41,43 +61,38 @@ async function GitHub() {
         href={installUrl}
         target="_blank"
         rel="noreferrer"
-        className={`${button('outline')} justify-self-start`}
+        className={`${button('secondary')} justify-self-start`}
       >
         Add or remove repos on GitHub
       </a>
-    </div>
+    </>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="grid grid-cols-1 gap-4 rounded-xl border border-line bg-surface p-5">
-      <h2 className="text-sm font-medium">{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-const Loading = () => <div className="skeleton h-24 rounded-xl" />;
+const Loading = () => <div aria-busy className="skeleton h-40 rounded-xl" />;
 
 export default function SettingsPage() {
   return (
-    <div className="flex-1 overflow-y-auto">
-      <header className="flex h-12 items-center px-4">
-        <h1 className="text-sm font-medium">Settings</h1>
-      </header>
-      <div className="mx-auto grid max-w-2xl grid-cols-1 gap-4 px-4 pt-6 pb-14 md:px-8">
-        <Section title="Model">
-          <Suspense fallback={<Loading />}>
-            <Model />
-          </Suspense>
-        </Section>
-        <Section title="GitHub">
-          <Suspense fallback={<Loading />}>
-            <GitHub />
-          </Suspense>
-        </Section>
+    <>
+      <PageBar title="Settings" />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-[808px] px-4 pt-6 pb-14 sm:px-6 sm:pt-10">
+          <h1 className="text-[32px] leading-10 font-medium tracking-[-0.028em]">Settings</h1>
+          <Section title="Model">
+            <p className="-mt-3 text-muted">
+              New chats use this. A chat keeps the model it started with.
+            </p>
+            <Suspense fallback={<Loading />}>
+              <Model />
+            </Suspense>
+          </Section>
+          <Section title="GitHub">
+            <Suspense fallback={<Loading />}>
+              <GitHub />
+            </Suspense>
+          </Section>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

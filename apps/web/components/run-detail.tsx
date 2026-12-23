@@ -1,119 +1,116 @@
+import { ChevronLeft } from 'lucide-react';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cancelRunAction } from '@/app/actions';
 import { getRun, runEventsFor } from '@/lib/api';
+import { parseDiff } from '@/lib/diff';
 import { duration, repoName, time, tokens } from '@/lib/format';
 import { ACTIVE } from '@/lib/types';
 import { button } from '@/lib/ui';
 import { AutoRefresh } from './auto-refresh';
-import { DiffView } from './diff-view';
+import { Files, Stats } from './changes';
+import { Checks } from './checks';
+import { Outcome } from './outcome';
+import { Prose } from './prose';
 import { RunTimeline } from './run-timeline';
+import { Section } from './section';
 import { StatusBadge } from './status-badge';
 import { Timings } from './timings';
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border border-line bg-surface px-4 py-3">
-      <p className="text-xs text-muted">{label}</p>
-      <p className="mt-0.5 font-mono text-lg tabular-nums">{value}</p>
-    </div>
-  );
-}
+import { Verify } from './verify';
 
 export async function RunDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const res = await getRun(id);
   if (!res.ok) {
     if (res.status === 404 || res.status === 400) notFound();
-    return <p className="text-sm text-bad">Could not load the run ({res.status}).</p>;
+    return (
+      <p role="alert" className="text-bad">
+        {res.body.message ?? `Couldn't load this run (${res.status}).`}
+      </p>
+    );
   }
   const { run } = res.data;
   const trace = await runEventsFor(run);
   const active = ACTIVE.includes(run.status);
+  const files = parseDiff(run.diff ?? '');
+  const facts = [
+    run.repoUrl ? repoName(run.repoUrl) : 'No repo',
+    run.testCommand,
+    run.config.model,
+  ].filter(Boolean);
 
   return (
-    <div className="grid grid-cols-1 gap-8">
+    <>
       <AutoRefresh active={active} />
-
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="mb-2 flex items-center gap-3">
-            <StatusBadge status={run.status} />
-            <span className="font-mono text-xs text-muted">{run.id.slice(0, 8)}</span>
-          </div>
-          <h1 className="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]">
-            {run.task}
-          </h1>
-          <p className="mt-1 font-mono text-xs break-all text-muted sm:text-sm">
-            {run.repoUrl ? repoName(run.repoUrl) : 'no repo'} · {run.testCommand}
-            {run.config.model ? ` · ${run.config.model}` : ''}
-          </p>
-        </div>
+      <Link
+        href={run.sessionId ? `/sessions/${run.sessionId}` : '/chat'}
+        className="-ml-1 flex h-7 w-fit items-center gap-1 rounded-md pr-2 text-[13px] text-muted hover:text-fg"
+      >
+        <ChevronLeft aria-hidden className="size-4" />
+        Back to the chat
+      </Link>
+      <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
+        <h1 className="max-w-full min-w-0 flex-1 basis-80 text-2xl leading-8 font-medium tracking-[-0.02em] [overflow-wrap:anywhere] whitespace-pre-wrap">
+          {run.task}
+        </h1>
         {active && (
           <form action={cancelRunAction.bind(null, run.id)}>
-            <button className={button('outline')}>Cancel</button>
+            <button className={button('secondary')}>Stop</button>
           </form>
         )}
       </div>
-
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Stat label="Steps" value={String(run.steps)} />
-        <Stat label="Input tokens" value={tokens(run.inputTokens)} />
-        <Stat label="Output tokens" value={tokens(run.outputTokens)} />
-        <Stat label="Duration" value={duration(run.startedAt, run.finishedAt)} />
+      <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] leading-5 text-muted">
+        <StatusBadge status={run.status} />
+        {facts.map((fact) => (
+          <span key={fact} className="font-mono text-xs [overflow-wrap:anywhere]">
+            {fact}
+          </span>
+        ))}
+      </p>
+      <div className="mt-6">
+        <Stats
+          items={[
+            [String(run.steps), run.steps === 1 ? 'step' : 'steps'],
+            [tokens(run.inputTokens), 'input tokens'],
+            [tokens(run.outputTokens), 'output tokens'],
+            [duration(run.startedAt, run.finishedAt), active ? 'so far' : 'total'],
+          ]}
+        />
       </div>
 
-      <section>
-        <h2 className="mb-3 text-sm font-semibold">Activity</h2>
-        <RunTimeline events={trace.ok ? trace.data.events : []} active={active} />
-      </section>
+      {!active && (
+        <div className="mt-6 grid grid-cols-1 gap-4 text-sm leading-[22px] empty:hidden">
+          <Verify run={run} />
+          <Outcome run={run} />
+          <Checks run={run} fixable={false} />
+        </div>
+      )}
 
       {run.timings && run.timings.length > 0 && (
-        <section>
-          <h2 className="mb-3 text-sm font-semibold">Where the time went</h2>
+        <Section title="Where the time went">
           <Timings timings={run.timings} />
-        </section>
+        </Section>
       )}
-
+      <Section title="Activity">
+        <RunTimeline events={trace.ok ? trace.data.events : []} active={active} />
+      </Section>
       {run.summary && (
-        <section>
-          <h2 className="mb-2 text-sm font-semibold">Summary</h2>
-          <p className="text-sm leading-6">{run.summary}</p>
-        </section>
+        <Section title="Reply">
+          <Prose>{run.summary}</Prose>
+        </Section>
+      )}
+      {files.length > 0 && (
+        <Section title="Diff">
+          <Files files={files} />
+        </Section>
       )}
 
-      {run.failureKind && (
-        <section>
-          <h2 className="mb-2 text-sm font-semibold">
-            Failure: <span className="font-mono text-warn">{run.failureKind}</span>
-          </h2>
-          {run.failureDetail && (
-            <pre className="max-h-64 overflow-auto rounded-lg border border-line bg-code p-3 font-mono text-xs whitespace-pre-wrap">
-              {run.failureDetail}
-            </pre>
-          )}
-        </section>
-      )}
-
-      {run.diff !== null && (
-        <section>
-          <h2 className="mb-2 text-sm font-semibold">Diff</h2>
-          <DiffView diff={run.diff} />
-        </section>
-      )}
-
-      {active && (
-        <p className="text-sm text-muted">
-          {run.status === 'queued'
-            ? 'Waiting for a worker…'
-            : 'The agent is working. This page updates live.'}
-        </p>
-      )}
-
-      <p className="text-xs text-muted">
+      <p className="mt-8 text-xs text-muted tabular-nums">
         Created {time(run.createdAt)}
-        {run.workerId ? ` · worker ${run.workerId} · attempt ${run.attempt}` : ''}
-        {run.cacheReadTokens ? ` · ${tokens(run.cacheReadTokens)} cached tokens` : ''}
+        {run.workerId && `, worker ${run.workerId}, attempt ${run.attempt}`}
+        {run.cacheReadTokens > 0 && `, ${tokens(run.cacheReadTokens)} cached tokens`}, run{' '}
+        {run.id.slice(0, 8)}
       </p>
-    </div>
+    </>
   );
 }

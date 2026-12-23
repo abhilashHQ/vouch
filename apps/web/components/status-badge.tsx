@@ -1,22 +1,21 @@
 import type { RunStatus } from '@/lib/types';
 
-const STYLES: Record<RunStatus, string> = {
-  queued: 'bg-surface-2 text-muted',
-  running: 'bg-info/10 text-info',
-  waiting: 'bg-warn-soft text-warn',
-  succeeded: 'bg-ok-soft text-ok',
-  failed: 'bg-warn-soft text-warn',
-  error: 'bg-bad-soft text-bad',
-  cancelled: 'bg-surface-2 text-muted',
+const LOOK: Record<RunStatus, { label: string; dot: string }> = {
+  queued: { label: 'Queued', dot: 'bg-line-strong' },
+  running: { label: 'Working', dot: 'bg-brand-line animate-pulse' },
+  waiting: { label: 'Waiting for you', dot: 'bg-wait' },
+  succeeded: { label: 'Finished', dot: 'bg-ok' },
+  failed: { label: 'Failed', dot: 'bg-bad' },
+  error: { label: 'Failed', dot: 'bg-bad' },
+  cancelled: { label: 'Stopped', dot: 'bg-line-strong' },
 };
 
 export function StatusBadge({ status }: { status: RunStatus }) {
+  const { label, dot } = LOOK[status];
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${STYLES[status]}`}
-    >
-      {status === 'running' && <span className="size-1.5 animate-pulse rounded-full bg-current" />}
-      {status}
+    <span className="inline-flex items-center gap-2 font-medium text-fg">
+      <i aria-hidden className={`size-2 rounded-full ${dot}`} />
+      {label}
     </span>
   );
 }

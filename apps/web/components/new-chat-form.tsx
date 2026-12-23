@@ -4,7 +4,6 @@ import {
   ArrowUp,
   Bug,
   FlaskConical,
-  FolderGit2,
   GitBranch,
   Map as MapIcon,
   MessageCircle,
@@ -15,9 +14,11 @@ import { Suspense, use, useActionState, useEffect, useRef, useState } from 'reac
 import { branchesAction, createSessionAction } from '@/app/actions';
 import { ago } from '@/lib/format';
 import type { FormState, InstalledRepo, RunMode, Settings } from '@/lib/types';
-import { prompt } from '@/lib/ui';
+import { composer, send } from '@/lib/ui';
+import { BrandLogo } from './brand-logo';
 import { DEFAULT_MODE, ModePicker, useRememberedMode } from './mode-picker';
 import { grow } from './composer';
+import { ModelLink } from './model-link';
 import { Picker } from './picker';
 
 export type RepoList = { repos: InstalledRepo[]; installUrl: string } | { error: string };
@@ -33,9 +34,7 @@ const SUGGESTIONS: { Icon: LucideIcon; title: string; prompt: string }[] = [
   },
 ];
 
-const RepoIcon = ({ className = 'size-3.5' }: { className?: string }) => (
-  <FolderGit2 className={className} />
-);
+const REPO_ICON = <BrandLogo name="github" size={14} className="mt-px" />;
 
 const LAST_REPO = 'vouch-repo';
 const BY_URL = 'url:';
@@ -81,25 +80,28 @@ function RepoField({
 
   return (
     <Picker
-      label={repo?.fullName ?? 'no repo'}
-      icon={repo ? <RepoIcon /> : <MessageCircle className="size-3.5" />}
+      name="Repository"
+      shape="field"
+      side="bottom"
+      label={repo?.fullName ?? 'No repo'}
+      icon={repo ? REPO_ICON : <MessageCircle aria-hidden className="size-4" />}
       placeholder="Search, or paste a public repo URL"
       selected={repo?.fullName ?? NONE}
       disabled={disabled}
       items={[
         {
           id: NONE,
-          label: 'no repo',
-          detail: 'just chat, nothing to read or change',
-          icon: <MessageCircle className="size-4 text-muted" />,
+          label: 'No repo',
+          detail: 'Just chat, nothing to read or change',
+          icon: <MessageCircle aria-hidden className="size-4 text-faint" />,
         },
         ...repos.map((r) => ({
           id: r.fullName,
           label: r.fullName,
-          detail: [r.private ? 'private' : 'public', r.pushedAt && `pushed ${ago(r.pushedAt)}`]
+          detail: [r.private ? 'Private' : 'Public', r.pushedAt && `pushed ${ago(r.pushedAt)}`]
             .filter(Boolean)
-            .join(' · '),
-          icon: <RepoIcon className="size-4 text-muted" />,
+            .join(', '),
+          icon: REPO_ICON,
         })),
       ]}
       extra={(query) => {
@@ -108,8 +110,8 @@ function RepoField({
           ? {
               id: `${BY_URL}${query}`,
               label: typed.fullName,
-              detail: 'public repo by URL, the GitHub App is not on it',
-              icon: <RepoIcon className="size-4 text-muted" />,
+              detail: "Public repo by URL. The GitHub App isn't on it.",
+              icon: REPO_ICON,
             }
           : null;
       }}
@@ -130,7 +132,7 @@ function RepoField({
             href={data.installUrl}
             target="_blank"
             rel="noreferrer"
-            className="text-muted transition hover:text-fg"
+            className="text-muted hover:text-fg"
           >
             Add repos on GitHub
           </a>
@@ -176,16 +178,19 @@ function BranchField({
       : [];
   return (
     <Picker
-      label={branch || 'default branch'}
-      extra={(query) => ({ id: query, label: query, detail: 'use this branch' })}
-      icon={<GitBranch className="size-3.5" />}
+      name="Branch"
+      shape="field"
+      side="bottom"
+      label={branch || 'Default branch'}
+      extra={(query) => ({ id: query, label: query, detail: 'Use this branch' })}
+      icon={<GitBranch aria-hidden className="size-4" />}
       placeholder="Search branches"
       selected={branch}
       disabled={disabled}
       items={names.map((name) => ({
         id: name,
         label: name,
-        ...(name === repo.defaultBranch ? { detail: 'default' } : {}),
+        ...(name === repo.defaultBranch ? { detail: 'Default' } : {}),
       }))}
       onSelect={onBranch}
       empty={loaded ? 'Type a branch name.' : 'Loading branches…'}
@@ -195,23 +200,31 @@ function BranchField({
 
 function ModeField({
   settings,
+  repo,
   mode,
   onMode,
   disabled,
 }: {
   settings: Promise<Settings>;
+  repo: boolean;
   mode: RunMode;
   onMode: (mode: RunMode) => void;
   disabled: boolean;
 }) {
-  const { provider } = use(settings);
+  const config = use(settings);
   return (
-    <ModePicker
-      mode={mode}
-      onChange={onMode}
-      approvals={provider !== 'codex'}
-      disabled={disabled}
-    />
+    <>
+      {repo && (
+        <ModePicker
+          mode={mode}
+          onChange={onMode}
+          approvals={config.provider !== 'codex'}
+          disabled={disabled}
+          side="bottom"
+        />
+      )}
+      <ModelLink config={config} />
+    </>
   );
 }
 
@@ -235,56 +248,66 @@ export function NewChatForm({
   };
 
   return (
-    <form action={action} className="grid grid-cols-1 gap-4">
+    <form action={action} className="grid grid-cols-1 gap-6">
       <input type="hidden" name="repoUrl" value={repo?.url ?? ''} />
       <input type="hidden" name="baseRef" value={repo ? branch : ''} />
-      <div className={prompt.shell}>
-        <div className={prompt.inner}>
-          <textarea
-            ref={message}
-            name="message"
-            rows={2}
-            placeholder={repo ? 'Ask about the code, or describe a change…' : 'Ask vouch anything…'}
-            defaultValue={state.fields?.message}
-            required
-            onInput={(e) => grow(e.currentTarget)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                e.currentTarget.form?.requestSubmit();
-              }
-            }}
-            className={prompt.textarea}
-          />
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <Suspense
-              fallback={
-                <span className="flex h-8 items-center px-2.5 font-mono text-[12px] text-faint">
-                  loading repos…
-                </span>
-              }
-            >
-              <RepoField list={repos} repo={repo} onRepo={pickRepo} disabled={pending} />
-            </Suspense>
-            {repo && (
+      <div className={composer.box}>
+        <textarea
+          ref={message}
+          name="message"
+          rows={3}
+          data-bare
+          aria-label="Describe a job"
+          placeholder={repo ? "Describe the job like you'd tell a teammate" : 'Ask anything'}
+          defaultValue={state.fields?.message}
+          required
+          onInput={(e) => grow(e.currentTarget)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
+          className={`${composer.input} min-h-24 text-base leading-6`}
+        />
+        {state.error && (
+          <p role="alert" className="px-4 pt-1 text-xs text-bad">
+            {state.error}
+          </p>
+        )}
+        <div className="flex h-11 items-center gap-1 p-2">
+          <Suspense fallback={<span className="flex-1" />}>
+            <ModeField
+              settings={settings}
+              repo={repo !== null}
+              mode={mode}
+              onMode={setMode}
+              disabled={pending}
+            />
+          </Suspense>
+          <button disabled={pending} className={send} aria-label="Start" title="Start (Enter)">
+            <ArrowUp aria-hidden className="size-4" />
+          </button>
+        </div>
+        <div className="grid grid-cols-1 border-t border-line max-sm:[&>:last-child_[aria-haspopup]]:rounded-b-[11px] sm:grid-cols-2 sm:[&>:first-child_[aria-haspopup]]:rounded-bl-[11px] sm:[&>:nth-child(2)_[aria-haspopup]]:rounded-br-[11px]">
+          <Suspense
+            fallback={
+              <p className="grid h-16 content-center gap-1 px-4 text-xs text-muted">
+                Repository <span className="text-[13px] leading-5">Loading repos</span>
+              </p>
+            }
+          >
+            <RepoField list={repos} repo={repo} onRepo={pickRepo} disabled={pending} />
+          </Suspense>
+          {repo && (
+            <div className="border-line max-sm:border-t sm:border-l">
               <BranchField repo={repo} branch={branch} onBranch={setBranch} disabled={pending} />
-            )}
-            {repo && (
-              <Suspense>
-                <ModeField settings={settings} mode={mode} onMode={setMode} disabled={pending} />
-              </Suspense>
-            )}
-            <span className="ml-auto flex items-center gap-3 pl-2">
-              {state.error && <span className="text-xs text-bad">{state.error}</span>}
-              <button disabled={pending} className={prompt.send} aria-label="Start chat">
-                <ArrowUp className="size-4" strokeWidth={2.25} />
-              </button>
-            </span>
-          </div>
+            </div>
+          )}
         </div>
       </div>
       {repo && (
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {SUGGESTIONS.map(({ Icon, title, prompt: text }) => (
             <button
               key={title}
@@ -295,13 +318,13 @@ export function NewChatForm({
                 message.current.focus();
                 grow(message.current);
               }}
-              className="group flex items-start gap-3 rounded-xl border border-line bg-bg p-3 text-left transition-colors hover:bg-hover"
+              className="grid min-h-18 grid-cols-[32px_minmax(0,1fr)] content-center gap-x-3 rounded-xl border border-line-strong bg-surface px-4 py-3.5 text-left text-[13px] leading-5 hover:border-brand-line hover:bg-brand-soft"
             >
-              <Icon className="mt-0.5 size-4 shrink-0 text-muted transition-colors group-hover:text-fg" />
-              <span className="grid grid-cols-1 gap-0.5">
-                <span className="text-[13px] font-medium">{title}</span>
-                <span className="text-xs text-muted">{text}</span>
+              <span className="row-span-2 grid size-8 place-items-center rounded-lg bg-brand-soft text-brand-line">
+                <Icon aria-hidden className="size-4" />
               </span>
+              <span className="font-medium">{title}</span>
+              <span className="text-muted">{text}</span>
             </button>
           ))}
         </div>

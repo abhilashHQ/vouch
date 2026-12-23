@@ -1,50 +1,41 @@
 'use client';
 
-import { ArrowRight, LoaderCircle } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { useActionState } from 'react';
-import { Mascot } from '@/components/mascot';
-import { button, prompt } from '@/lib/ui';
+import { button, field } from '@/lib/ui';
 import { loginAction } from './actions';
 
 export function LoginForm() {
   const [state, action, pending] = useActionState(loginAction, {});
 
   return (
-    <div className="message-in w-full max-w-sm">
-      <div className="mb-5 grid justify-items-center gap-1 text-center">
-        <Mascot pose="idle" size={112} eager />
-        <h1 className="text-[28px] font-normal tracking-tight">welcome back.</h1>
-        <p className="text-sm text-muted">sign in to pick up where you left off.</p>
+    <form action={action} className="grid gap-4">
+      <h1 className="text-xl leading-7 font-medium tracking-[-0.02em]">Welcome back</h1>
+      <div className="grid gap-1">
+        <label htmlFor="password" className="text-xs text-muted">
+          Password
+        </label>
+        <input
+          id="password"
+          type="password"
+          name="password"
+          autoComplete="current-password"
+          autoFocus
+          required
+          aria-invalid={!!state.error}
+          aria-describedby={state.error ? 'password-error' : undefined}
+          className={`${field} aria-invalid:border-bad`}
+        />
+        {state.error && (
+          <p id="password-error" role="alert" className="pt-1 text-xs text-bad">
+            {state.error}
+          </p>
+        )}
       </div>
-      <form action={action} className={prompt.shell}>
-        <div className={`${prompt.inner} grid gap-3`}>
-          <input
-            type="password"
-            name="password"
-            placeholder="password"
-            aria-label="Password"
-            autoComplete="current-password"
-            autoFocus
-            required
-            className="h-10 w-full rounded-lg border border-line bg-bg px-3 text-sm outline-none transition placeholder:text-faint focus:border-line-strong"
-          />
-          <button disabled={pending} className={`${button('primary', 'lg')} group w-full`}>
-            {pending ? (
-              <LoaderCircle className="size-4 animate-spin" />
-            ) : (
-              <>
-                sign in
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-              </>
-            )}
-          </button>
-          {state.error && (
-            <p className="rounded-lg border border-bad/20 bg-bad-soft px-3 py-2 text-center text-xs text-bad">
-              {state.error}
-            </p>
-          )}
-        </div>
-      </form>
-    </div>
+      <button disabled={pending} className={button('brand', 'xl')}>
+        {pending && <LoaderCircle aria-hidden className="size-4 animate-spin" />}
+        Sign in
+      </button>
+    </form>
   );
 }

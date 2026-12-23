@@ -1,29 +1,35 @@
-import { Mascot } from '@/components/mascot';
+import type { Metadata } from 'next';
 import { NewChatForm, type RepoList } from '@/components/new-chat-form';
+import { PageBar } from '@/components/page-bar';
+import { Weight } from '@/components/weight';
 import { getSettings, listRepos } from '@/lib/api';
 import type { Settings } from '@/lib/types';
+
+export const metadata: Metadata = { title: 'New chat' };
 
 const settings = (): Promise<Settings> =>
   getSettings().then((res) => (res.ok ? res.data.settings : {}));
 
 const repoList = (): Promise<RepoList> =>
   listRepos().then((res) =>
-    res.ok ? res.data : { error: res.body.message ?? `can't list repos (${res.status})` },
+    res.ok ? res.data : { error: res.body.message ?? `Can't list repos (${res.status}).` },
   );
 
 export default function NewChat() {
   return (
-    <div className="flex-1 overflow-y-auto px-4 md:px-8">
-      <div className="mx-auto grid min-h-full max-w-3xl grid-cols-1 content-center gap-8 py-12 pb-[18vh]">
-        <div className="message-in grid grid-cols-1 justify-items-center gap-1 text-center">
-          <Mascot pose="idle" size={148} eager />
-          <h1 className="text-[28px] font-normal tracking-tight text-balance">
-            what should we work on?
-          </h1>
-          <p className="text-sm text-muted">pick a repo to work on code, or just chat.</p>
+    <>
+      <PageBar title="New chat" />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-[808px] px-4 pt-[max(24px,8vh)] pb-14 sm:px-6">
+          <div className="flex h-36 items-end justify-between gap-6 sm:h-44">
+            <h1 className="pb-8 text-[28px] leading-9 font-medium tracking-[-0.028em] sm:text-[32px] sm:leading-10">
+              What should I work on?
+            </h1>
+            <Weight className="z-10 -mb-2 h-[116px] w-34 sm:-mb-[13px] sm:h-46 sm:w-54" />
+          </div>
+          <NewChatForm repos={repoList()} settings={settings()} />
         </div>
-        <NewChatForm repos={repoList()} settings={settings()} />
       </div>
-    </div>
+    </>
   );
 }
