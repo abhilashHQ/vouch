@@ -1,65 +1,71 @@
-type Line = { kind: 'add' | 'del' | 'ctx' | 'hunk'; text: string; old?: number; new?: number };
+import type { ThemedToken } from 'shiki';
+import { highlightLines } from '@/lib/highlight';
+import { numberLines, type DiffLine } from '@/lib/diff';
 
-function number(hunks: string): Line[] {
-  const out: Line[] = [];
-  let oldNo = 0;
-  let newNo = 0;
-  for (const text of hunks.replace(/\n$/, '').split('\n')) {
-    const m = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@(.*)$/.exec(text);
-    if (m) {
-      oldNo = Number(m[1]);
-      newNo = Number(m[2]);
-      out.push({ kind: 'hunk', text: m[3]?.trim() ?? '' });
-    } else if (text.startsWith('+')) {
-      out.push({ kind: 'add', text: text.slice(1), new: newNo++ });
-    } else if (text.startsWith('-')) {
-      out.push({ kind: 'del', text: text.slice(1), old: oldNo++ });
-    } else if (!text.startsWith('\\')) {
-      out.push({ kind: 'ctx', text: text.slice(1), old: oldNo++, new: newNo++ });
-    }
-  }
-  return out;
-}
+/** Past this many lines the diff is shown without colours: tokenizing it would hold up the page. */
+const HIGHLIGHT_LINES = 1500;
 
-const ROW: Record<Line['kind'], string> = {
-  add: 'bg-ok-soft',
-  del: 'bg-bad-soft',
-  ctx: '',
-  hunk: 'bg-surface-2 text-faint',
+const LINE: Record<DiffLine['kind'], { row: string; no: string; sign: string; mark: string }> = {
+  add: { row: 'bg-add', no: 'bg-add-n text-muted', sign: 'text-ok', mark: '+' },
+  del: { row: 'bg-del', no: 'bg-del-n text-muted', sign: 'text-bad', mark: '−' },
+  ctx: { row: '', no: 'text-faint', sign: 'text-faint', mark: ' ' },
+  hunk: { row: '', no: '', sign: '', mark: '' },
 };
 
-export function DiffView({ diff }: { diff: string }) {
-  const lines = number(diff);
-  if (lines.length === 0) return <p className="px-4 py-3 text-sm text-muted">No changes.</p>;
+/** Each side of the diff is highlighted as one text, so a string or comment can span lines. */
+async function paint(lines: DiffLine[], lang: string) {
+  const painted = new Map<DiffLine, ThemedToken[]>();
+  if (lines.length > HIGHLIGHT_LINES) return painted;
+  for (const side of ['del', 'add'] as const) {
+    const mine = lines.filter((l) => l.kind === side || l.kind === 'ctx');
+    const tokens = await highlightLines(mine.map((l) => l.text).join('\n'), lang);
+    mine.forEach((l, i) => {
+      if (tokens[i]) painted.set(l, tokens[i]);
+    });
+  }
+  return painted;
+}
+
+export async function DiffView({ diff, path }: { diff: string; path: string }) {
+  const lines = numberLines(diff);
+  if (lines.length === 0) return <p className="px-3 py-2 text-muted">No lines to show.</p>;
+  const painted = await paint(lines, path.split('.').at(-1) ?? '');
+  const no = 'pr-2 text-right select-none';
 
   return (
-    <div className="overflow-x-auto bg-code font-mono text-[12.5px] leading-[1.7]">
-      <table className="w-full border-collapse">
-        <tbody>
-          {lines.map((l, i) =>
-            l.kind === 'hunk' ? (
-              <tr key={i} className={ROW.hunk}>
-                <td colSpan={3} className="px-3 py-1 text-[11.5px]">
-                  {l.text || '⋯'}
-                </td>
-              </tr>
-            ) : (
-              <tr key={i} className={ROW[l.kind]}>
-                <td className="w-10 px-2 text-right text-faint select-none">{l.old ?? ''}</td>
-                <td className="w-10 px-2 text-right text-faint select-none">{l.new ?? ''}</td>
-                <td className="pr-4 whitespace-pre">
-                  <span
-                    className={`mr-2 inline-block w-3 select-none ${l.kind === 'add' ? 'text-ok' : l.kind === 'del' ? 'text-bad' : 'text-faint'}`}
-                  >
-                    {l.kind === 'add' ? '+' : l.kind === 'del' ? '−' : ' '}
-                  </span>
-                  {l.text}
-                </td>
-              </tr>
-            ),
-          )}
-        </tbody>
-      </table>
+    <div
+      tabIndex={0}
+      role="region"
+      aria-label={`Diff of ${path}`}
+      className="no-scrollbar overflow-x-auto py-1 font-mono text-xs leading-5"
+    >
+      {lines.map((l, i) => {
+        if (l.kind === 'hunk') {
+          return i === 0 && !l.text ? null : (
+            <div key={i} className="bg-chrome px-3 text-faint">
+              {l.text || '⋯'}
+            </div>
+          );
+        }
+        const look = LINE[l.kind];
+        return (
+          <div
+            key={i}
+            className={`grid w-full min-w-max grid-cols-[40px_40px_20px_max-content] ${look.row}`}
+          >
+            <span className={`${no} ${look.no}`}>{l.old ?? ''}</span>
+            <span className={`${no} ${look.no}`}>{l.new ?? ''}</span>
+            <span className={`text-center select-none ${look.sign}`}>{look.mark}</span>
+            <span className="pr-4 whitespace-pre">
+              {painted.get(l)?.map((t, k) => (
+                <span key={k} style={{ color: t.color }}>
+                  {t.content}
+                </span>
+              )) ?? l.text}{' '}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
