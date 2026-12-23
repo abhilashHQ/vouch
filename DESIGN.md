@@ -81,8 +81,9 @@ everything else is ink.
   boxes in the review panel and on settings and run details.
 - **Test squares** come from counts. They're grouped passed, failed, skipped, and the note under them
   says so. Never point at a square as if it were a particular test.
-- **Commit bar**: an editable message drafted once per passing turn, then Commit and Create PR. When they
-  can't be used, the line next to them says why.
+- **Commit bar**: an editable message, then Commit and Create PR. The message is drafted once per turn, when
+  its box is focused or a button is pressed with it empty. That first press shows the draft, and the
+  second one commits it. When the buttons can't be used, the line next to them says why.
 - **The model** is chosen in settings only. In a composer it's a link there.
 - Buttons, fields, cards and composers come from `lib/ui.ts`. Icons are `lucide-react` at 16px. Company
   marks are `components/brand-logo.tsx`.

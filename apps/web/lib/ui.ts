@@ -1,5 +1,5 @@
 const base =
-  'inline-flex shrink-0 items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-colors disabled:pointer-events-none [&_svg]:shrink-0';
+  'inline-flex shrink-0 items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-colors disabled:pointer-events-none aria-disabled:cursor-default aria-disabled:opacity-60 [&_svg]:shrink-0';
 const landing =
   'outline-none focus-visible:ring-2 focus-visible:ring-line-strong disabled:opacity-45';
 const off = 'disabled:bg-hover disabled:text-faint disabled:ring-0';

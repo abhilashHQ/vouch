@@ -54,8 +54,10 @@ The bar under the review panel has the commit message, **Commit** and **Create P
 ([ADR 0006](../../docs/decisions/0006-user-commits-with-generated-messages.md)). `lib/ship.ts` decides
 what it offers, following the API's own rules.
 
-- **The message** is drafted once when a turn leaves something new to commit. A draft is a model call,
-  so it's kept in `sessionStorage` with your edits (`lib/use-draft.ts`).
+- **The message** is drafted when you focus its box, or press Commit or Create PR while it's empty. A
+  press that drafts doesn't commit: you read the draft and press again. A draft is a model call, so
+  opening a chat never asks for one, and each turn's draft is kept in `localStorage` with your edits
+  (`lib/draft.ts`).
 - **Commit** saves it. **Create PR** commits first if there's something new, then publishes. With a pull
   request open, the button is **Commit and push**.
 - **When it can't**, the line beside the buttons says why: tests failed, blocked by checks, still

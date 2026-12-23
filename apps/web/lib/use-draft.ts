@@ -1,68 +1,46 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { draftCommitAction } from '@/app/actions';
+import { fillDraft, forget, parseDraft, readRaw, saveText, subscribe } from './draft';
 
-type Draft = { key: string; text: string; error?: string };
-
-const storageKey = (runId: string) => `vouch.draft.${runId}`;
-const inFlight = new Map<string, ReturnType<typeof draftCommitAction>>();
-
-function read(key: string): string | null {
-  try {
-    return sessionStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function write(key: string, text: string) {
-  try {
-    sessionStorage.setItem(key, text);
-  } catch {}
-}
+type Status = { runId: string; drafting: boolean; error?: string };
 
 /**
- * The commit message for a turn. Drafting is a model call, so it happens once per turn and the text,
- * with any edits, stays in the tab. Pass null when there is nothing to commit.
+ * The commit message for a turn. Drafting is a model call, so nothing here asks for one until `draft`
+ * is called. Pass null when there is nothing to commit.
  */
 export function useDraft(sessionId: string, runId: string | null) {
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const key = runId ? storageKey(runId) : '';
-
-  useEffect(() => {
-    if (!key) return;
-    let current = true;
-    const saved = read(key);
-    const load =
-      saved !== null
-        ? Promise.resolve({ message: saved })
-        : (inFlight.get(key) ?? draftCommitAction(sessionId).finally(() => inFlight.delete(key)));
-    if (saved === null) inFlight.set(key, load);
-    void load.then(
-      (res: { message?: string; error?: string }) => {
-        if (res.message) write(key, res.message);
-        if (current)
-          setDraft({ key, text: res.message ?? '', ...(res.error ? { error: res.error } : {}) });
-      },
-      () => {
-        if (current)
-          setDraft({ key, text: '', error: "Couldn't draft a message. Write your own." });
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [key, sessionId]);
-
-  const edit = useCallback(
-    (text: string) => {
-      write(key, text);
-      setDraft({ key, text });
-    },
-    [key],
+  const raw = useSyncExternalStore(
+    subscribe,
+    () => readRaw(sessionId),
+    () => null,
   );
+  const saved = useMemo(() => parseDraft(raw, runId), [raw, runId]);
+  const [last, setLast] = useState<Status | null>(null);
+  const status = last?.runId === runId ? last : null;
 
-  const mine = draft?.key === key ? draft : null;
-  return { text: mine?.text ?? '', error: mine?.error, drafting: !!key && !mine, edit };
+  return {
+    text: saved?.text ?? '',
+    error: status?.error,
+    drafting: status?.drafting ?? false,
+    /** Nothing was drafted, typed or refused for this turn yet. */
+    untouched: runId !== null && !saved && !status,
+    edit(text: string) {
+      if (!runId) return;
+      setLast((s) => (s?.drafting ? s : null));
+      saveText(sessionId, runId, text);
+    },
+    /** Resolves to whether the box now has a message in it. */
+    async draft(): Promise<boolean> {
+      if (!runId) return false;
+      setLast({ runId, drafting: true });
+      const error = await fillDraft(sessionId, runId, () => draftCommitAction(sessionId));
+      setLast((s) =>
+        s?.runId === runId ? { runId, drafting: false, ...(error ? { error } : {}) } : s,
+      );
+      return error === null;
+    },
+    forget: () => forget(sessionId),
+  };
 }
