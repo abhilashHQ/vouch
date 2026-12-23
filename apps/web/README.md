@@ -1,10 +1,18 @@
 # @vouch/web
 
-The vouch app: chat with a coding agent about a repository. Next.js 16 (App Router, Cache
+The web app, called Tarebox on screen (`APP_NAME` in `lib/brand.ts`): chat with a coding agent about a repository. Next.js 16 (App Router, Cache
 Components), React 19, Tailwind 4.
 
 ```bash
 pnpm --filter @vouch/web dev     # http://localhost:3000 (needs the api on :3001 and a worker)
+```
+
+To work on the UI without Docker, a model key or GitHub, run the demo API instead of the real one. It
+seeds a chat for every state the UI can show, and plays a script for new chats and replies. Approvals,
+stop, commits and publishing go through the real endpoints, and publishing stops at a fake:
+
+```bash
+DEFAULT_TENANT_API_KEY=... pnpm --filter @vouch/api demo   # the same key as in .env.local
 ```
 
 ## Screens
@@ -12,77 +20,60 @@ pnpm --filter @vouch/web dev     # http://localhost:3000 (needs the api on :3001
 | Route            | What it shows                                                                                                        |
 | ---------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `/`              | The public landing page: what vouch does, how it works, quality results, sign in; signed in, it redirects to `/chat` |
-| `/chat`          | New chat: repository, optional branch, test command, provider and model, and the first message                       |
-| `/sessions/[id]` | The conversation, a composer, and the chat's cumulative changes                                                      |
-| `/runs/[id]`     | One turn in detail (status, tokens, time per phase, timeline, diff), linked from each turn                           |
+| `/chat`          | New chat: the first message, a repository and branch, and the mode                                                   |
+| `/sessions/[id]` | The conversation, with the chat's changes, checks and commit bar beside it                                           |
+| `/runs/[id]`     | One turn in detail (status, tokens, time per phase, activity, diff), linked from each turn                           |
+| `/settings`      | The provider and model for new chats, and the repositories the GitHub App can see                                    |
 
-The sidebar lists every chat, most recently active first, grouped into Today, Yesterday, Previous 7
-days and Older. Each row shows the title, the repository and how long ago, an icon only when the
-latest turn is working, failed or errored, and an accent bar on the open chat. It collapses to an
-icon rail (the button by the logo, or Ctrl/⌘+B), remembered per browser. On phones the sidebar becomes a
-drawer: a top bar with a menu button, the logo and a new-chat button opens it over a dimmed
-backdrop, and it closes on Escape, a tap outside, or opening a chat. In a chat on a phone, the header's buttons
-shrink to icons and the Changes panel opens full screen; the run page stacks its stats and
-narrows its timeline.
+The sidebar lists the latest 200 chats: the ones that need you first (waiting, failed, or a push that
+didn't go through), then the rest by repository. Search filters them by title and repository
+(Ctrl/⌘+K). It folds to an icon rail (Ctrl/⌘+B), remembered per browser. Under 1024px it becomes a
+drawer, and the review panel covers the conversation when you open it.
 
 ## The conversation
 
-The chat screen follows Claude Code on the web: the conversation is the focus, the agent's
-mechanics stay out of the way until you want them.
-
-- **Your messages** are bubbles on the right. **The agent's replies** are rendered Markdown (code
-  blocks, lists, tables, inline code) with raw HTML ignored, so a reply can't inject markup.
-- **The agent's work** is one line per turn: what it is doing right now with a running timer
-  while it works ("Installing dependencies `pnpm install --frozen-lockfile` 1m 12s", then "Read
-  `src/lru.js`"), then "Worked for 31s" once done. Expand it for compact steps:
-  _Searched for `get(`_, _Read `src/lru.js`_, _Edited `src/lru.js` +4 −1_, _Tests passed_, any
-  text the model wrote between steps, and, per step, its output or the edit as a small diff.
-  Failed steps are marked ✗.
-- **Stats** (steps, tokens) and a link to the run's detail page appear only on hover under each
-  reply. A turn that didn't finish says why in one sentence, with the details folded.
-- **The header** shows the chat's title, repo, branch and model, a "Working" indicator, and a
-  **Changes** button with the number of files changed. It opens a side panel listing each file
-  with its +/− counts and its diff; the panel shows the latest cumulative diff of the whole chat.
-- **The composer** stays at the bottom: Enter sends, Shift+Enter adds a line, the model in use is
-  shown beside the button, and while a turn runs it turns into **Stop**, which cancels the turn.
-- **Code / Ask** in the composer and the new-chat form picks the message's mode. Ask is
-  read-only: vouch answers from the code and can't change files
-  ([ADR 0008](../../docs/decisions/0008-ask-mode.md)). The placeholder and the hint under the
-  composer say which mode is on, the composer starts in the mode of the chat's last message, and
-  Ask messages are labelled "Ask · read-only" above the bubble.
+- **Your messages** are bubbles on the right. **Replies** are rendered Markdown (code blocks, lists,
+  tables, inline code) with raw HTML ignored, so a reply can't inject markup.
+- **The step trail** under the header draws one square per step in the whole chat: read, edited, ran,
+  and how the tests ended.
+- **The work log** is open while the agent works and folds to "Worked for 31s, 6 steps" once it's done.
+  Each step opens to its output, or to the edit as a small diff.
+- **Under each reply** are the turn's steps and tokens, and Inspect, which opens its detail page. A turn
+  that didn't finish gets a card that says why and what happened to its edits.
+- **The review panel** has two tabs. Changes is the chat's cumulative diff. Checks is the test result
+  drawn from its counts, where it ran, and what the diff scan found. While a turn runs, Changes lists
+  the files edited so far, since the diff is made when the turn ends.
+- **The composer**: Enter sends, Shift+Enter adds a line, and while a turn runs the button is **Stop**.
+- **The mode** (Plan, Ask before acting, Accept edits, Auto) is picked per message. Plan is read-only
+  ([ADR 0008](../../docs/decisions/0008-ask-mode.md)). Codex can't stop for approvals, so it has Plan
+  and Auto only. The model is shown beside it as a link to settings.
 
 ### Publishing
 
-The chat header has **Commit** and **Create PR**
-([ADR 0006](../../docs/decisions/0006-user-commits-with-generated-messages.md)).
+The bar under the review panel has the commit message, **Commit** and **Create PR**
+([ADR 0006](../../docs/decisions/0006-user-commits-with-generated-messages.md)). `lib/ship.ts` decides
+what it offers, following the API's own rules.
 
-- **Commit** opens a dialog that drafts a message for what changed since the last commit
-  ("Writing a commit message…"), lets you edit it, and saves it. It is enabled only when the latest
-  Code turn succeeded and changed something since the last commit; Ask turns don't count.
-- **Create PR** with uncommitted changes opens the same dialog as **Commit & create PR**;
-  with everything committed it publishes directly. If the API refuses, its reason shows under
-  the buttons.
-- **Checks** on the chat's diff ([ADR 0009](../../docs/decisions/0009-diff-checks.md)) show
-  under the latest Code turn: a red box for findings that block (a secret, an environment file, a
-  workflow change), which disables Commit and Create PR with the reason as their tooltip, and an
-  amber "Worth a look" box for warnings (rewritten tests, large files), which the commit dialog
-  repeats above the message. Only the latest Code turn shows them, since its diff covers the whole
-  chat.
-- While publishing, the button reads "Opening PR…" and the page refreshes itself; afterwards it is
-  a **PR #n** link, and later commits are pushed to it right away ("pushing…").
-- The Changes panel lists the chat's commits: the subject, and the short sha (a GitHub link) once
-  pushed, or "not pushed".
-
-The dialog is a native `<dialog>`, mounted only while open, so every open starts from a fresh
-draft.
+- **The message** is drafted once when a turn leaves something new to commit. A draft is a model call,
+  so it's kept in `sessionStorage` with your edits (`lib/use-draft.ts`).
+- **Commit** saves it. **Create PR** commits first if there's something new, then publishes. With a pull
+  request open, the button is **Commit and push**.
+- **When it can't**, the line beside the buttons says why: tests failed, blocked by checks, still
+  working. If the API refuses or a push fails, its reason shows above the buttons, with a retry.
+- **Checks** on the diff ([ADR 0009](../../docs/decisions/0009-diff-checks.md)) show under the latest
+  turn that could edit, since its diff covers the whole chat. A finding that blocks comes with a button
+  that asks the agent to fix it.
+- While publishing, the page refreshes itself. Changes lists the commits, each with its sha once pushed.
 
 ### Live updates
 
 A running turn is pushed to the browser as it happens, over server-sent events:
 
 1. The page renders on the server with the turn's events so far.
-2. `LiveWorkLog`, a client component, opens an `EventSource` on `/api/runs/:id/stream`, asking
-   only for events after the last one it already has (`?attempt=&after=`).
+2. `LiveRunProvider`, a client component around the chat, opens one `EventSource` on
+   `/api/runs/:id/stream`, asking only for events after the last one it already has
+   (`?attempt=&after=`). The trail, the turn, the checks and the commit bar all read it through
+   `useLiveRun()`. `lib/live.ts` is the reducer behind it.
 3. That route handler proxies the API's `GET /runs/:id/stream` byte for byte, passing
    `Last-Event-ID` through, so the browser still never talks to the API directly.
 4. `phase` messages update the status line, `event` messages append steps, `attempt` resets the
@@ -93,13 +84,13 @@ A running turn is pushed to the browser as it happens, over server-sent events:
    from the stream itself (the closing `finish` call or a plain-text answer, `lib/reply.ts`), and
    the page refreshes in the background to swap in the highlighted reply, diff and stats.
 
-Sending is optimistic: the composer shows the message and a "Starting" work line immediately
+Sending is optimistic: the composer shows the message and a "Sending" line immediately
 through `useOptimistic` (`PendingTurnProvider`), clears the box, and the real turn replaces the
 placeholder when the server action returns; on an error the placeholder goes and the text comes
 back with the reason.
 
 If the connection drops, `EventSource` reconnects and resumes from `Last-Event-ID`; if it gives
-up, the component reconnects after 3 s. Nothing polls any more. SSE rather than WebSockets
+up, the provider reconnects after 3 s. Nothing polls any more. SSE rather than WebSockets
 because the traffic is one way, it is plain HTTP, and resuming is built in.
 
 Finished turns never change, so their traces are cached on the web server (`runEventsFor` in
@@ -110,22 +101,21 @@ directly. The cache is per server process and starts empty after a deploy.
 
 ## Design system
 
-Colours are tokens in `app/globals.css` (`--bg`, `--surface`, `--surface-2/3`, `--line`,
-`--fg`, `--muted`, `--faint`, `--accent`, `--ok`, `--bad`, `--warn`), redefined for dark mode and
-exposed to Tailwind as `bg-surface`, `text-muted`, `border-line`, `text-accent`, and so on. Every
-component uses the tokens, so light and dark stay consistent and the palette changes in one place.
-The accent is a warm orange, used sparingly: the brand mark, the send button, focus rings and the
-"working" indicator.
+[`DESIGN.md`](../../DESIGN.md) has the rules. The tokens are in `app/globals.css`, scoped to `.app`; the
+`:root` palette above them belongs to the landing page.
 
 - **Markdown** is rendered with `react-markdown` + `remark-gfm` and custom components for every
   element (lists, tables, quotes, inline code), with raw HTML skipped.
-- **Code blocks** in replies are highlighted on the server with Shiki (`github-light` /
-  `github-dark-default` via CSS variables, so one render serves both themes), with a language
-  label and a copy button. No highlighter ships to the browser: the live work log renders on the
+- **Code blocks** in replies are highlighted on the server with Shiki, coloured by the `--shiki-*`
+  tokens so one render serves both themes, with a language label and a copy button. No highlighter ships to the browser: the live work log renders on the
   client, so the text the model writes between steps uses `MarkdownText` with plain code blocks,
   and `Prose` adds Shiki on top for server-rendered replies.
-- **Diffs** carry old and new line numbers and the hunk's context line, like GitHub.
-- **Icons** are `lucide-react`; the logo is an inline SVG woven mark (`components/logo.tsx`).
+- **Diffs** carry old and new line numbers and the hunk's context line, and are highlighted the same way
+  up to 1,500 lines a file.
+- **Icons** are `lucide-react`, the mark is `components/mark.tsx`, company logos are
+  `components/brand-logo.tsx`.
+- **three.js** draws the mascot on the new chat and sign-in pages. It's imported once the page is idle, so
+  no other screen loads it.
 - **Chats open at the latest message** and follow new steps while the agent works, but only if you
   are already near the bottom, so reading an earlier turn is never interrupted. A
   `ResizeObserver` on the conversation keeps it pinned whenever content grows, whether from a

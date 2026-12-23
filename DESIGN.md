@@ -1,142 +1,115 @@
-# vouch design
+# Tarebox design
 
-Direction: **Atlas neutral, one builder cloud**. A quiet monochrome desktop-app shell adapted from
-Atlas (MIT, see `THIRD_PARTY_NOTICES.md`), with one mascot used sparingly. Every frontend change
-reads this file first.
+Tarebox tests every change in a clean box before you see it. "Tare" is setting a scale to zero before
+you weigh something, so the system is a workbench: gray paper, black ink, one blue, and a steel
+calibration weight as the mascot. Every frontend change in the app reads this file first.
 
-## The idea in one line
+The name people see lives in one place, `APP_NAME` in `apps/web/lib/brand.ts`. Packages, `VOUCH_*`
+variables, images, metrics, storage keys and branch names keep `vouch`.
 
-Chrome is gray, the work surface is a white (or near-black) sheet, and color only shows up as a
-status dot, a diff count or the mascot. If a screen needs color to explain state, it uses a dot and
-a line of text.
+The landing page (`apps/web/app/page.tsx`) and `apps/site` still wear the previous design. The website
+gets its own pass. Until then their palette is the `:root` block in `globals.css`, and nothing in the
+app uses it.
+
+## Colour has a job
+
+| colour        | means                                                                   |
+| ------------- | ----------------------------------------------------------------------- |
+| blue          | the product: primary buttons, the current row, links, work in progress  |
+| orange        | needs you: an approval, a warning to read, a limit that was hit         |
+| green and red | pass and fail, and added and removed lines. Never decoration            |
+| brass         | decoration only. It marks a command in the step trail, and nothing else |
+
+State is always an icon or a word as well as a colour.
 
 ## Tokens
 
-Light is the default. Dark is the alternate, toggled with the sun/moon switch and saved in
-`localStorage` (`vouch-theme`). The theme lives on `<html data-theme="light|dark">`, set before
-first paint by `lib/theme-script.ts`. Tailwind's `dark:` variant is bound to `data-theme`, not to the
-OS setting.
+They're scoped to `.app`, which goes on the outermost element of every app screen: `app/(app)/layout.tsx`,
+`app/login/page.tsx` and `app/not-found.tsx`. A new route outside the `(app)` group needs it too.
+Dark is `[data-theme='dark'] .app`. The theme sits on `<html data-theme>`, is set before first paint by
+`lib/theme-script.ts` and is saved as `vouch-theme`. Tailwind's `dark:` follows it, not the OS.
 
-| token         | light        | dark          | use                                    |
-| ------------- | ------------ | ------------- | -------------------------------------- |
-| `chrome`      | `#f5f5f5`    | `#202020`     | sidebar, nav bars, Changes panel frame |
-| `bg`          | `#ffffff`    | `#181818`     | the work sheet, inputs                 |
-| `surface`     | `#ffffff`    | `#242424`     | cards, menus, dialogs                  |
-| `surface-2`   | `#f4f4f5`    | `#2b2b2b`     | user bubble, inline code               |
-| `surface-3`   | `#ebebec`    | `#303030`     | avatar and mascot tiles                |
-| `line`        | `#e5e5e5`    | `white / .10` | borders                                |
-| `line-strong` | `#d4d4d4`    | `white / .15` | focus rings, emphasised borders        |
-| `fg`          | `#171717`    | `#f2f2f2`     | text, primary buttons (`bg-fg`)        |
-| `muted`       | `#737373`    | `#a6a6a6`     | secondary text, trace rows             |
-| `faint`       | `#a3a3a3`    | `#6e6e6e`     | labels, timestamps                     |
-| `hover`       | `black/.04`  | `white/.06`   | row and button hover                   |
-| `active`      | `black/.055` | `white/.08`   | the current sidebar row                |
-| `ok`          | `#059669`    | `#34d399`     | verified, passing, additions           |
-| `warn`        | `#d97706`    | `#fbbf24`     | needs you, approvals                   |
-| `bad`         | `#dc2626`    | `#f87171`     | failed, deletions                      |
-| `info`        | `#2563eb`    | `#60a5fa`     | a run in progress (pulsing dot)        |
+| token                          | light                             | dark                              | use                                          |
+| ------------------------------ | --------------------------------- | --------------------------------- | -------------------------------------------- |
+| `chrome`                       | `#f6f6f6`                         | `#0d0d0e`                         | sidebar, disabled fields                     |
+| `bg`                           | `#fcfcfc`                         | `#0d0d0e`                         | behind the review panel                      |
+| `surface`                      | `#ffffff`                         | `#141415`                         | the conversation, cards, menus               |
+| `hover` / `active`             | `#ededed` / `#e7e7e7`             | `#1d1d1f` / `#242427`             | rows, tabs, chips                            |
+| `line` / `line-strong`         | `#e6e6e6` / `#d6d6d6`             | `#242427` / `#36363a`             | dividers / the edge of a card or field       |
+| `fg` / `muted` / `faint`       | `#171717` / `#5f5f5f` / `#6b6b6b` | `#ededee` / `#a3a3a9` / `#8e8e95` | text, secondary text, icons and placeholders |
+| `brand`                        | `#2337c6`                         | `#3347dd`                         | fills with white text on them                |
+| `brand-line`                   | `#2337c6`                         | `#8497ff`                         | blue icons, edges and marks                  |
+| `brand-soft`                   | `#eef1ff`                         | `#171b33`                         | the current row, your messages               |
+| `wait`                         | `#b3460b`                         | `#f0935a`                         | needs you                                    |
+| `ok` / `bad`                   | `#14743a` / `#b42318`             | `#56c07c` / `#f07a6e`             | pass / fail                                  |
+| `brass`                        | `#c8983f`                         | `#c8983f`                         | decoration                                   |
+| `add`, `add-n`, `del`, `del-n` | tints                             | tints                             | diff lines and their number columns          |
 
-`*-soft` variants are the same hue at 7–10% for tinted panels. There is no brand accent color.
-Links are `fg` with an underline. Primary buttons are `bg-fg text-bg`, never colored.
+Code uses the `--shiki-*` tokens in the same block: keywords, strings and comments are coloured,
+everything else is ink.
 
-## Type
+## Type and grid
 
-- **Switzer** (variable, self-hosted from Fontshare through `next/font/local`) for everything
-  readable. Empty-state and page heads 28px weight 400, `tracking-tight`. Landing display 72px
-  weight 500, `-0.04em`. Body 15px / 1.75 in chat, 13–14px in chrome.
-- **Geist Mono** for code, diffs, repo and branch names, ids, timings.
-
-## Shape
-
-- `--radius: 0.625rem`. `rounded-lg` (10px) for buttons, rows and inputs, `rounded-xl` (14px) for
-  cards and the Changes panel body, `rounded-2xl` for menus, dialogs, bubbles and approvals.
-- The prompt box is two shells: outer `rounded-[21px]`, 3px padding, `ring-1 ring-line`, a soft
-  `shadow-input`; inner `rounded-[18px]` `bg-bg` with `shadow-sm`. Send and stop are 32px round
-  `bg-fg` buttons.
-- One card shadow (`shadow-card`: `0 12px 40px -12px`, alpha .14 light, .6 dark) for menus, dialogs
-  and the landing preview. No glow, no gradient text, no glassmorphism. The landing nav may blur.
-- Button helpers live in `lib/ui.ts`: `button('primary' | 'outline' | 'ghost', 'sm' | 'md' | 'lg')`,
-  `tool` (28px icon button), `field`, `prompt.*`.
+- **Geist** for everything readable, **Geist Mono** for code, commands, paths and branches. Both come
+  through `next/font`. Counts and times use `tabular-nums`.
+- 14/20 is the base. 13/20 in the sidebar, cards and controls, 12/16 for labels and meta, 14/22 for the
+  conversation, 32/40 for page titles. Weights are 400 and 500.
+- Everything sits on a 4px grid. Bars are 48px, the step trail 40px, sidebar rows 32px, card rows 36px,
+  buttons 28, 32 or 40px.
+- Radii: 6px for rows and small controls, 8px for buttons, fields and panels, 12px for cards, menus,
+  composers and messages.
+- Depth is a 1px line. Only menus, the phone drawer and the sign-in card cast a shadow.
 
 ## Layout
 
-- The app is `bg-chrome`. The sidebar (256px, no border) sits on chrome; the work area is a `bg-bg`
-  sheet with `rounded-tl-xl`. Collapsed, the sidebar is a 52px rail (Ctrl+B). Under `md` it becomes
-  a drawer behind a 48px chrome bar.
-- Sidebar: logo row 56px, a "New chat" row, day groups with 11px faint labels, 32px chat rows that
-  carry **a status dot only** (time shows on hover), the account row pinned at the bottom with a
-  fade above it, holding the theme switch, settings and sign out.
-- Chat header: 48px, the run-status mascot head, the title, then status · repo · branch in 12px
-  muted, then Commit / Create PR / Changes as 32px outline buttons.
-- The transcript is `max-w-3xl`. User turns are right-aligned `surface-2` bubbles. Assistant turns
-  have no avatar column.
-- The Changes panel is a chrome frame (`my-2 mr-2 rounded-2xl p-1.5`) around a `bg-bg` body.
+- **Sidebar**, 248px: New chat, a search over titles and repos (Ctrl+K), "Needs you", then chats by repo.
+  "Needs you" holds chats that are waiting, failed, or couldn't push. Ctrl+B folds it to a 48px rail.
+- **Conversation**: a 48px bar with repo, title and branch, the step trail, then a 688px column.
+- **Review panel**: Changes and Checks, with the commit bar pinned under both. 420px, or 536px from
+  1280px up. A chat with no repo has no trail and no review panel.
+- Under 1024px the sidebar is a drawer and the review panel covers the conversation, opened by Review.
 
 ## Components
 
-- **Trace rows** (the work log): a 13px summary line (wrench icon, "Worked for 1m 48s · 6 steps",
-  chevron). Expanded, one 14px muted line per step: 16px lucide icon, verb, mono target, `+n −n`,
-  and a chevron that appears on hover and opens the output. Rows sit on a 1px `line` rail.
-- **In progress**: the current step's text runs the grayscale `.shimmer-text` sweep (2s), with a
-  ticking elapsed time. Reduced motion shows plain `fg` text.
-- **Approval**: an amber-tinted `rounded-2xl` card (`warn-soft`, `warn/25` border), an uppercase
-  11px "needs you" label, what vouch wants to do, then Approve (primary) / Allow for this turn /
-  Deny (outline, small).
-- **Theme switch**: a 28px icon button, sun in light, moon in dark, chosen by CSS so it never
-  flashes.
-- **Status dots** (6px): `info` pulsing = working, `warn` pulsing = waiting for you, `ok` = done,
-  `warn` = needs you (tests still fail), `bad` = errored, `off` = idle, queued, cancelled.
-- Motion: `message-in` (rise and unblur on a spring) for new turns, approvals and empty states.
-  `drawer-in` for the mobile sidebar. Everything respects `prefers-reduced-motion`.
+- **Step trail**: a square per step, gray for reading, blue for editing, brass for running, orange while
+  it waits for you, then green or red for the final test run. It keeps the newest 60.
+- **Your message** is a `brand-soft` bubble on the right. A reply has the mark, the name and a time, then
+  the work log, the text and its cards.
+- **Cards** (`card`, 12px, `line-strong`) are things in the conversation: an approval, the test result, a
+  failure. A `wait` or `bad` edge says it needs reading. **Panels** (`panel`, 8px, `line`) are the
+  boxes in the review panel and on settings and run details.
+- **Test squares** come from counts. They're grouped passed, failed, skipped, and the note under them
+  says so. Never point at a square as if it were a particular test.
+- **Commit bar**: an editable message drafted once per passing turn, then Commit and Create PR. When they
+  can't be used, the line next to them says why.
+- **The model** is chosen in settings only. In a composer it's a link there.
+- Buttons, fields, cards and composers come from `lib/ui.ts`. Icons are `lucide-react` at 16px. Company
+  marks are `components/brand-logo.tsx`.
 
-## The mascot: the builder cloud
+Don't ship a control that does nothing, and don't show a number the API didn't send.
 
-A knitted cream cloud with an indigo scalloped underside, a yellow felt hard hat, a grey wrench and
-an indigo `</>` sign. It is the only illustration in the product. Assets live in
-`apps/web/assets/mascot/` and render through `components/mascot.tsx`.
+## The mascot
 
-Two crops, never swapped:
+A knobbed steel weight with two slots for eyes. It has one look: no moods, no expressions, no poses.
 
-- **Full pose** (`Mascot`, 320px webp, hero 520px) for 40px and up.
-- **Head and hat** (`MascotHead`, 96px webp in a rounded `surface-3` tile) for 34px and under.
-  The full pose turns to mush that small.
+- **The turned steel one** (`components/weight.tsx`, three.js in `lib/weight-scene.ts`) stands on the new
+  chat composer and on the sign-in card, and nowhere else. The server sends the flat mark in its place,
+  three.js loads once the page is idle, and the flat mark stays if there's no WebGL. It turns a little
+  towards the pointer, and holds still under `prefers-reduced-motion`.
+- **The flat mark** (`components/mark.tsx`, `app/icon.svg`) is everywhere else: the sidebar, replies, the
+  favicon. It's one colour, taken from the text around it.
+- Brushed steel (`components/steel-plate.tsx`) is the sign-in background only.
 
-| pose      | means                              |
-| --------- | ---------------------------------- |
-| `idle`    | ready, nothing running             |
-| `working` | a run is in progress               |
-| `waiting` | an approval or answer is needed    |
-| `done`    | the turn finished and tests passed |
-| `failed`  | tests fail, or the run errored     |
-| `hero`    | landing and link previews only     |
+## Motion and focus
 
-Where it goes, and nowhere else:
-
-- the logo mark, top-left (idle head, 28px) and the favicon (idle head)
-- the new chat empty state (idle, full, ~148px), the sign-in page (idle, full) and the 404
-  (failed, full)
-- the chat header, as the head of the current run status (`poseFor(status)`)
-- where the latest turn finished: done or failed, full pose at 52px, inside the test result or the
-  failure line. Earlier turns get no mascot.
-- approval prompts: the waiting head
-- the landing hero and the OG image (hero pose)
-
-Never: on sidebar rows (dot only), as a per-message avatar, in loading skeletons, as decoration, or
-more than once per view outside the landing page. The mascot never changes color; state color
-goes on the dot next to it.
+- Motion shows that something is happening: a spinner, the pulse beside the current step, a new message
+  arriving. All of it stops under `prefers-reduced-motion`.
+- Focus is a 2px ink outline, set once for `.app`. An input inside a box that already changes its border
+  opts out with `data-bare`.
+- Menus take arrows, Enter and Escape, and hand focus back to the button that opened them.
 
 ## Voice
 
-Lowercase, dry, specific. Name the real thing ("rerunning tests in a clean box", "2 tests fail on
-node 18"). Honest about limits ("this part is unbuilt"). No exclamation marks, no emojis, no em
-dashes, no "it's not X, it's Y" contrasts. Status lines are one line.
-
-## Where it lives in code
-
-- `apps/web/app/globals.css` tokens, the dark variant, shimmer, springs.
-- `apps/web/lib/ui.ts` button, tool, field, menu and prompt class helpers.
-- `apps/web/components/mascot.tsx`, `status.tsx`, `logo.tsx`, `theme-toggle.tsx`.
-- `apps/web/components/landing/preview.tsx` the static app picture on the landing page.
-- `apps/site` the marketing page: off-white, ink and one indigo accent (`#4b4bf0`), Switzer with an
-  Instrument Serif italic accent, the hero pose on the hero stage and the five moods in a black
-  section. Styles live in `apps/site/app/globals.css`, mascot webps in `apps/site/assets/mascot/`.
+Sentence case, plain, specific. Name the real thing: "2 tests failed", "Can't reach the API. Is it
+running?". Say what happened, then what to do. No exclamation marks, no emojis, no em dashes, no "it's not
+X, it's Y".
