@@ -34,7 +34,7 @@ export type ApiError = {
 
 const UNREACHABLE: ApiError = {
   error: 'api_unreachable',
-  message: "Can't reach the vouch API. Is it running?",
+  message: "Can't reach the API. Is it running?",
 };
 
 async function call<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> {
@@ -84,7 +84,7 @@ export async function runEventsFor(run: {
 
 export const cancelRun = (id: string) =>
   call<{ run: Run }>(`/runs/${id}/cancel`, { method: 'POST' });
-export const listSessions = () => call<{ sessions: SessionSummary[] }>('/sessions?limit=50');
+export const listSessions = () => call<{ sessions: SessionSummary[] }>('/sessions?limit=200');
 export const getSession = (id: string) => call<{ session: SessionWithTurns }>(`/sessions/${id}`);
 export const createSession = (body: unknown) =>
   call<{ session: Session; run: Run }>('/sessions', {

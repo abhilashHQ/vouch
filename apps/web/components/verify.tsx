@@ -1,36 +1,74 @@
-import { millis } from '@/lib/format';
+import { CircleCheck, ShieldCheck, ShieldX, X } from 'lucide-react';
+import { millis, plainOutput } from '@/lib/format';
+import { testTotal } from '@/lib/ship';
 import type { Run } from '@/lib/types';
-import { Mascot } from './mascot';
+import { card } from '@/lib/ui';
 
-export const verified = (run: Run) => run.mode !== 'plan' && !!run.testCommand && !!run.verify;
-
-export function Verify({ run, mascot = false }: { run: Run; mascot?: boolean }) {
-  if (!verified(run)) return null;
+export function VerifyRows({ run }: { run: Run }) {
   const v = run.verify!;
-
+  const box = run.timings?.find((t) => t.phase === 'verifySandbox');
   const ok = v.exitCode === 0;
-  const counted = v.passed !== undefined;
-  const total = (v.passed ?? 0) + (v.failed ?? 0);
-  const text = counted
-    ? `${v.passed} of ${total} test${total === 1 ? '' : 's'} pass${v.skipped ? `, ${v.skipped} skipped` : ''}`
-    : ok
-      ? 'tests pass'
-      : `tests fail (exit ${v.exitCode})`;
-  const where = v.clean ? 'rerun in a clean box with only this diff' : "run in the agent's box";
-
+  const Icon = ok ? CircleCheck : X;
+  const row = 'flex h-9 items-center gap-2 border-t border-line px-4 first:border-t-0';
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-line bg-bg px-3 py-2.5">
-      {mascot && <Mascot pose={ok ? 'done' : 'failed'} size={52} className="-my-1 shrink-0" />}
-      <div className="grid min-w-0 gap-0.5 text-sm">
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <i className={`size-1.5 shrink-0 rounded-full ${ok ? 'bg-ok' : 'bg-bad'}`} />
-          <span className="font-medium whitespace-nowrap">{text}</span>
-          <code className="max-w-full truncate font-mono text-xs text-muted">{v.command}</code>
-        </p>
-        <p className="pl-3.5 text-xs text-faint">
-          {where} · {millis(v.ms)}
-        </p>
+    <>
+      <div className={row}>
+        <CircleCheck
+          aria-hidden
+          className={`size-4 shrink-0 ${v.clean ? 'text-ok' : 'text-faint'}`}
+        />
+        <span className="min-w-0 flex-1 truncate">
+          {v.clean ? 'Fresh sandbox with only this diff' : "Ran in the agent's own sandbox"}
+        </span>
+        {v.clean && box && (
+          <span className="text-xs text-muted tabular-nums">{millis(box.ms)}</span>
+        )}
       </div>
-    </div>
+      <div className={row}>
+        <Icon aria-hidden className={`size-4 shrink-0 ${ok ? 'text-ok' : 'text-bad'}`} />
+        <span className="min-w-0 flex-1 truncate font-mono text-xs">{v.command}</span>
+        <span className="shrink-0 text-xs text-muted tabular-nums">
+          {!ok && (v.failed ? `${v.failed} failed, ` : `exit ${v.exitCode}, `)}
+          {millis(v.ms)}
+        </span>
+      </div>
+    </>
+  );
+}
+
+export function Verify({ run }: { run: Run }) {
+  const v = run.verify;
+  if (!v || run.mode === 'plan') return null;
+  const ok = v.exitCode === 0;
+  const Icon = ok ? ShieldCheck : ShieldX;
+  return (
+    <section className={`${card} ${ok ? '' : '!border-bad/45'}`}>
+      <h3 className="flex min-h-11 items-center gap-2 px-4 py-3 font-medium">
+        <Icon aria-hidden className={`size-4 shrink-0 ${ok ? 'text-ok' : 'text-bad'}`} />
+        <span className="min-w-0 flex-1">
+          {!ok
+            ? 'The tests fail after this change'
+            : v.clean
+              ? 'Passed on a clean copy'
+              : 'The tests passed'}
+        </span>
+        {v.passed !== undefined && (
+          <span className="shrink-0 font-normal text-muted tabular-nums">
+            {v.passed.toLocaleString('en-US')} of {testTotal(v).toLocaleString('en-US')}
+          </span>
+        )}
+      </h3>
+      <div className="border-t border-line">
+        <VerifyRows run={run} />
+      </div>
+      {!ok && run.failureDetail && (
+        <pre
+          tabIndex={0}
+          className="max-h-64 overflow-auto border-t border-line bg-code px-4 py-3 font-mono text-xs leading-5"
+        >
+          {plainOutput(run.failureDetail)}
+        </pre>
+      )}
+    </section>
   );
 }
