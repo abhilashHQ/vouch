@@ -1,21 +1,9 @@
 import type { RunEvent } from './types';
 
-export type StepKind = 'read' | 'edit' | 'run' | 'bad' | 'denied' | 'passed' | 'now' | 'wait';
-
 const EDITS = ['str_replace_edit', 'create_file', 'changed_file'];
-const RUNS = ['run_command', 'run_tests'];
 
-export function stepKinds(events: readonly RunEvent[]): StepKind[] {
-  return events.flatMap((e): StepKind[] => {
-    if (e.type !== 'tool' || e.data.name === 'finish') return [];
-    if (wasDenied(e.data)) return ['denied'];
-    if (e.data.isError) return ['bad'];
-    if (EDITS.includes(e.data.name)) return ['edit'];
-    return RUNS.includes(e.data.name) ? ['run'] : ['read'];
-  });
-}
-
-export const toolCount = (events: readonly RunEvent[]) => stepKinds(events).length;
+export const toolCount = (events: readonly RunEvent[]) =>
+  events.filter((e) => e.type === 'tool' && e.data.name !== 'finish').length;
 
 /** Files a turn has edited so far, before its diff exists. */
 export function touchedFiles(events: readonly RunEvent[]): string[] {

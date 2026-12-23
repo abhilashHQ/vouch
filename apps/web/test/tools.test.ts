@@ -1,21 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { stepKinds, toolCount, touchedFiles } from '../lib/trail';
+import { toolCount, touchedFiles, wasDenied } from '../lib/tools';
 import { tool } from './helpers';
 
 const DENIED = { isError: true, output: 'The user did not approve this run_command call.' };
 
-describe('trail', () => {
-  it('sorts steps by what they did', () => {
+describe('tools', () => {
+  it('counts every step but the finish call', () => {
     const events = [
       tool(1, 'grep'),
-      tool(2, 'create_file'),
-      tool(3, 'run_command'),
-      tool(4, 'run_tests', { isError: true }),
-      tool(5, 'run_command', DENIED),
-      tool(6, 'finish'),
+      tool(2, 'run_tests', { isError: true }),
+      tool(3, 'run_command', DENIED),
+      tool(4, 'finish'),
     ];
-    expect(stepKinds(events)).toEqual(['read', 'edit', 'run', 'bad', 'denied']);
-    expect(toolCount(events)).toBe(5);
+    expect(toolCount(events)).toBe(3);
+  });
+
+  it('tells a denied call from a failed one', () => {
+    expect(wasDenied({ isError: true, output: DENIED.output })).toBe(true);
+    expect(wasDenied({ isError: true, output: 'exit 1' })).toBe(false);
   });
 
   it('lists each edited file once, without edits that failed', () => {

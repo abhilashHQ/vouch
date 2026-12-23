@@ -23,9 +23,6 @@ export function ChatSkeleton() {
         <div className="flex h-12 shrink-0 items-center border-b border-line px-4">
           <Bar className="h-4 w-56 max-w-[60%]" />
         </div>
-        <div className="flex h-10 shrink-0 items-center border-b border-line px-4">
-          <Bar className="h-3 w-full" />
-        </div>
         <div className="mx-auto flex w-full max-w-[688px] flex-1 flex-col px-4 pt-6 pb-4 sm:px-6">
           <Bar className="ml-auto h-11 w-72 max-w-[80%] rounded-xl" />
           <Bar className="mt-6 h-6 w-32" />

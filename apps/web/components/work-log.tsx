@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { elapsed } from '@/lib/format';
 import { describeStep } from '@/lib/steps';
-import { toolCount, wasDenied } from '@/lib/trail';
+import { toolCount, wasDenied } from '@/lib/tools';
 import type { RunEvent, ToolEventData } from '@/lib/types';
 import { MarkdownText } from './markdown';
 

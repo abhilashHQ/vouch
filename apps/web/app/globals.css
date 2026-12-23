@@ -81,7 +81,6 @@
   --brand: #2337c6;
   --brand-line: #2337c6;
   --brand-soft: #eef1ff;
-  --brass: #c8983f;
   --wait: #b3460b;
   --ok: #14743a;
   --ok-fill: #14743a;
@@ -172,7 +171,6 @@
   --color-brand: var(--brand);
   --color-brand-line: var(--brand-line);
   --color-brand-soft: var(--brand-soft);
-  --color-brass: var(--brass);
   --color-wait: var(--wait);
   --color-ok-fill: var(--ok-fill);
   --color-add: var(--add);

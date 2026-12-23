@@ -3,7 +3,7 @@
 import { Check, X } from 'lucide-react';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { blocks } from '@/lib/ship';
-import { touchedFiles } from '@/lib/trail';
+import { touchedFiles } from '@/lib/tools';
 import type { Run } from '@/lib/types';
 import { panel, tool } from '@/lib/ui';
 import { Counts } from './changes';

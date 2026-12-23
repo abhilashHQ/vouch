@@ -5,7 +5,6 @@ import { getSession, runEventsFor } from '@/lib/api';
 import { parseDiff } from '@/lib/diff';
 import { repoName, tokens } from '@/lib/format';
 import { publishing, shipState } from '@/lib/ship';
-import { stepKinds, type StepKind } from '@/lib/trail';
 import { ACTIVE, type Run, type RunEvent, type Session } from '@/lib/types';
 import { card } from '@/lib/ui';
 import { AutoRefresh } from './auto-refresh';
@@ -127,15 +126,6 @@ export async function ChatView({ params }: { params: Promise<{ id: string }> }) 
   const work = session.turns.filter((t) => t.mode !== 'plan').at(-1) ?? null;
   const files = parseDiff(latestDiff(session.turns) ?? '');
 
-  const history = session.turns.flatMap((run, i): StepKind[] => {
-    const trace = traces[i];
-    if (run === active || !trace?.ok) return [];
-    return [
-      ...stepKinds(trace.data.events),
-      ...(run.verify ? [run.verify.exitCode === 0 ? ('passed' as const) : ('bad' as const)] : []),
-    ];
-  });
-
   return (
     <LiveRunProvider
       run={
@@ -152,7 +142,6 @@ export async function ChatView({ params }: { params: Promise<{ id: string }> }) 
         title={session.title}
         repo={session.repoUrl ? repoName(session.repoUrl) : null}
         branch={session.baseRef}
-        history={history}
         review={
           session.repoUrl
             ? {

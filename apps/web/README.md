@@ -34,8 +34,6 @@ drawer, and the review panel covers the conversation when you open it.
 
 - **Your messages** are bubbles on the right. **Replies** are rendered Markdown (code blocks, lists,
   tables, inline code) with raw HTML ignored, so a reply can't inject markup.
-- **The step trail** under the header draws one square per step in the whole chat: read, edited, ran,
-  and how the tests ended.
 - **The work log** is open while the agent works and folds to "Worked for 31s, 6 steps" once it's done.
   Each step opens to its output, or to the edit as a small diff.
 - **Under each reply** are the turn's steps and tokens, and Inspect, which opens its detail page. A turn
@@ -74,7 +72,7 @@ A running turn is pushed to the browser as it happens, over server-sent events:
 1. The page renders on the server with the turn's events so far.
 2. `LiveRunProvider`, a client component around the chat, opens one `EventSource` on
    `/api/runs/:id/stream`, asking only for events after the last one it already has
-   (`?attempt=&after=`). The trail, the turn, the checks and the commit bar all read it through
+   (`?attempt=&after=`). The turn, the checks and the commit bar all read it through
    `useLiveRun()`. `lib/live.ts` is the reducer behind it.
 3. That route handler proxies the API's `GET /runs/:id/stream` byte for byte, passing
    `Last-Event-ID` through, so the browser still never talks to the API directly.

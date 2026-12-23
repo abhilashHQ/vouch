@@ -13,12 +13,11 @@ app uses it.
 
 ## Colour has a job
 
-| colour        | means                                                                   |
-| ------------- | ----------------------------------------------------------------------- |
-| blue          | the product: primary buttons, the current row, links, work in progress  |
-| orange        | needs you: an approval, a warning to read, a limit that was hit         |
-| green and red | pass and fail, and added and removed lines. Never decoration            |
-| brass         | decoration only. It marks a command in the step trail, and nothing else |
+| colour        | means                                                                  |
+| ------------- | ---------------------------------------------------------------------- |
+| blue          | the product: primary buttons, the current row, links, work in progress |
+| orange        | needs you: an approval, a warning to read, a limit that was hit        |
+| green and red | pass and fail, and added and removed lines. Never decoration           |
 
 State is always an icon or a word as well as a colour.
 
@@ -42,7 +41,6 @@ Dark is `[data-theme='dark'] .app`. The theme sits on `<html data-theme>`, is se
 | `brand-soft`                   | `#eef1ff`                         | `#171b33`                         | the current row, your messages               |
 | `wait`                         | `#b3460b`                         | `#f0935a`                         | needs you                                    |
 | `ok` / `bad`                   | `#14743a` / `#b42318`             | `#56c07c` / `#f07a6e`             | pass / fail                                  |
-| `brass`                        | `#c8983f`                         | `#c8983f`                         | decoration                                   |
 | `add`, `add-n`, `del`, `del-n` | tints                             | tints                             | diff lines and their number columns          |
 
 Code uses the `--shiki-*` tokens in the same block: keywords, strings and comments are coloured,
@@ -54,7 +52,7 @@ everything else is ink.
   through `next/font`. Counts and times use `tabular-nums`.
 - 14/20 is the base. 13/20 in the sidebar, cards and controls, 12/16 for labels and meta, 14/22 for the
   conversation, 32/40 for page titles. Weights are 400 and 500.
-- Everything sits on a 4px grid. Bars are 48px, the step trail 40px, sidebar rows 32px, card rows 36px,
+- Everything sits on a 4px grid. Bars are 48px, sidebar rows 32px, card rows 36px,
   buttons 28, 32 or 40px.
 - Radii: 6px for rows and small controls, 8px for buttons, fields and panels, 12px for cards, menus,
   composers and messages.
@@ -65,15 +63,13 @@ everything else is ink.
 - **Sidebar**, 248px: New chat, a search over titles and repos (Ctrl+K), "Needs you", then chats by repo.
   "Needs you" holds chats that are waiting, failed, blocked by checks, or couldn't push. Ctrl+B
   folds it to a 48px rail.
-- **Conversation**: a 48px bar with repo, title and branch, the step trail, then a 688px column.
+- **Conversation**: a 48px bar with repo, title and branch, then a 688px column.
 - **Review panel**: Changes and Checks, with the commit bar pinned under both. 420px, or 536px from
-  1280px up. A chat with no repo has no trail and no review panel.
+  1280px up. A chat with no repo has no review panel.
 - Under 1024px the sidebar is a drawer and the review panel covers the conversation, opened by Review.
 
 ## Components
 
-- **Step trail**: a square per step, gray for reading, blue for editing, brass for running, orange while
-  it waits for you, then green or red for the final test run. It keeps the newest 60.
 - **Your message** is a `brand-soft` bubble on the right. A reply has the mark, the name and a time, then
   the work log, the text and its cards.
 - **Cards** (`card`, 12px, `line-strong`) are things in the conversation: an approval, the test result, a

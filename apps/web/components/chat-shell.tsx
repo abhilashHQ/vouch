@@ -2,25 +2,21 @@
 
 import { ChevronRight, GitBranch, MessageSquare } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { StepKind } from '@/lib/trail';
 import type { Run } from '@/lib/types';
 import { button } from '@/lib/ui';
 import { BrandLogo } from './brand-logo';
 import { Review } from './review';
-import { Trail } from './trail';
 
 export function ChatShell({
   title,
   repo,
   branch,
-  history,
   review,
   children,
 }: {
   title: string;
   repo: string | null;
   branch: string | null;
-  history: StepKind[];
   /** Null in a chat with no repo: there is nothing to review or commit. */
   review: {
     stats: { files: number; additions: number; deletions: number };
@@ -79,7 +75,6 @@ export function ChatShell({
             </button>
           )}
         </header>
-        {repo && <Trail history={history} />}
         <div
           ref={scroller}
           onScroll={(e) => {
