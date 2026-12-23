@@ -117,7 +117,11 @@ export type Session = {
   prUrl: string | null;
 };
 
-export type SessionSummary = Session & { turns: number; lastStatus: RunStatus | null };
+export type SessionSummary = Session & {
+  turns: number;
+  lastStatus: RunStatus | null;
+  blocked: boolean;
+};
 
 export type Commit = {
   id: string;

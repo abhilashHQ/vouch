@@ -30,6 +30,13 @@ const input = {
   config: { model: 'gemini-2.5-flash' },
 };
 
+const finding = (severity: 'block' | 'warn', message: string) => ({
+  kind: 'secret' as const,
+  severity,
+  file: '.env',
+  message,
+});
+
 async function finishTurn(runId: string) {
   const { attempt } = (await claimRun(db, runId, 'w'))!;
   await completeRun(db, runId, attempt, { status: 'succeeded', summary: 'done' });
@@ -174,6 +181,37 @@ describe('getSession / listSessions', () => {
     expect(b.session.id).toBe(list[1]?.id);
   });
 
+  it('says when the checks block the latest turn that could edit', async () => {
+    const block = finding('block', '.env is an environment file');
+    const { session, run } = await createSession(db, input, DEFAULT_TENANT_ID);
+    const blocked = async () => (await listSessions(db, 50, DEFAULT_TENANT_ID))[0]!.blocked;
+    const next = async (mode: 'plan' | 'auto', checks: Run['checks']) => {
+      const added = await addTurn(db, session.id, 'next', mode, undefined, DEFAULT_TENANT_ID);
+      if (!added.ok) throw new Error('turn refused');
+      await finishTurn(added.run.id);
+      await db.update(runs).set({ checks }).where(eq(runs.id, added.run.id));
+    };
+    expect(await blocked()).toBe(false);
+
+    await finishTurn(run.id);
+    await db
+      .update(runs)
+      .set({ checks: [finding('warn', 'tests rewritten')] })
+      .where(eq(runs.id, run.id));
+    expect(await blocked()).toBe(false);
+
+    await next('auto', [finding('warn', 'tests rewritten'), block]);
+    expect(await blocked()).toBe(true);
+    await next('plan', null);
+    expect(await blocked()).toBe(true);
+    await next('auto', []);
+    expect(await blocked()).toBe(false);
+
+    await next('auto', [block]);
+    await db.update(runs).set({ status: 'failed', failureKind: 'tests_failed' });
+    expect(await blocked()).toBe(false);
+  });
+
   it('deletes turns together with their session', async () => {
     const { session, run } = await createSession(db, input, DEFAULT_TENANT_ID);
     await db.delete(sessions).where(eq(sessions.id, session.id));
@@ -266,12 +304,6 @@ describe('publishRefusal', () => {
   });
 
   it('refuses while the latest Code turn has a blocking finding, but not for warnings', () => {
-    const finding = (severity: 'block' | 'warn', message: string) => ({
-      kind: 'secret' as const,
-      severity,
-      file: '.env',
-      message,
-    });
     expect(
       publishRefusal([
         turn({

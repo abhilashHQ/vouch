@@ -215,7 +215,13 @@ export async function listSessions(
   if (list.length === 0) return [];
 
   const turns = await db
-    .select({ sessionId: runs.sessionId, turn: runs.turn, status: runs.status })
+    .select({
+      sessionId: runs.sessionId,
+      turn: runs.turn,
+      status: runs.status,
+      mode: runs.mode,
+      blocked: sql<boolean>`${runs.status} = 'succeeded' and coalesce(${runs.checks} @> '[{"severity":"block"}]'::jsonb, false)`,
+    })
     .from(runs)
     .where(
       and(
@@ -228,14 +234,20 @@ export async function listSessions(
     )
     .orderBy(asc(runs.turn));
 
-  const latest = new Map<string, { turns: number; status: Run['status'] }>();
+  const latest = new Map<string, { turns: number; status: Run['status']; blocked: boolean }>();
   for (const t of turns) {
-    latest.set(t.sessionId!, { turns: t.turn ?? 0, status: t.status });
+    latest.set(t.sessionId!, {
+      turns: t.turn ?? 0,
+      status: t.status,
+      // A Plan turn can't change files, so the verdict on the turn before it still stands.
+      blocked: t.mode === 'plan' ? (latest.get(t.sessionId!)?.blocked ?? false) : t.blocked,
+    });
   }
   return list.map((s) => ({
     ...s,
     turns: latest.get(s.id)?.turns ?? 0,
     lastStatus: latest.get(s.id)?.status ?? null,
+    blocked: latest.get(s.id)?.blocked ?? false,
   }));
 }
 

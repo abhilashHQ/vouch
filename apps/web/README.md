@@ -25,9 +25,9 @@ DEFAULT_TENANT_API_KEY=... pnpm --filter @vouch/api demo   # the same key as in 
 | `/runs/[id]`     | One turn in detail (status, tokens, time per phase, activity, diff), linked from each turn                           |
 | `/settings`      | The provider and model for new chats, and the repositories the GitHub App can see                                    |
 
-The sidebar lists the latest 200 chats: the ones that need you first (waiting, failed, or a push that
-didn't go through), then the rest by repository. Search filters them by title and repository
-(Ctrl/⌘+K). It folds to an icon rail (Ctrl/⌘+B), remembered per browser. Under 1024px it becomes a
+The sidebar lists the latest 200 chats: the ones that need you first (waiting, failed,
+blocked by checks, or a push that didn't go through), then the rest by repository. Search filters them
+by title and repository (Ctrl/⌘+K). It folds to an icon rail (Ctrl/⌘+B), remembered per browser. Under 1024px it becomes a
 drawer, and the review panel covers the conversation when you open it.
 
 ## The conversation

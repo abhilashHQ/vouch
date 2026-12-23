@@ -24,6 +24,7 @@ async function SessionList() {
         lastStatus: s.lastStatus,
         publishState: s.publishState,
         prNumber: s.prNumber,
+        blocked: s.blocked,
         age: age(s.updatedAt),
       }))}
     />

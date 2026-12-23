@@ -63,7 +63,8 @@ everything else is ink.
 ## Layout
 
 - **Sidebar**, 248px: New chat, a search over titles and repos (Ctrl+K), "Needs you", then chats by repo.
-  "Needs you" holds chats that are waiting, failed, or couldn't push. Ctrl+B folds it to a 48px rail.
+  "Needs you" holds chats that are waiting, failed, blocked by checks, or couldn't push. Ctrl+B
+  folds it to a 48px rail.
 - **Conversation**: a 48px bar with repo, title and branch, the step trail, then a 688px column.
 - **Review panel**: Changes and Checks, with the commit bar pinned under both. 420px, or 536px from
   1280px up. A chat with no repo has no trail and no review panel.

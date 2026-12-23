@@ -241,6 +241,20 @@ describe('sessions', () => {
     ]);
   });
 
+  it('says which listed sessions their checks block, without sending the checks', async () => {
+    const { run } = (await post('/sessions', start)).body;
+    const { attempt } = (await claimRun(db, run!.id, 'w'))!;
+    await completeRun(db, run!.id, attempt, {
+      status: 'succeeded',
+      checks: [{ kind: 'secret', severity: 'block', file: '.env', message: 'a secret' }],
+    });
+    await post('/sessions', { ...start, message: 'another chat' });
+
+    const list = (await api('/sessions')).body.sessions!;
+    expect(list.map((s) => s.blocked)).toEqual([false, true]);
+    expect(list[1]).not.toHaveProperty('checks');
+  });
+
   it("refuses approval modes the Codex engine can't enforce, and defaults it to auto", async () => {
     const codex = { ...start, config: { engine: 'codex' } };
     const refused = await post('/sessions', { ...codex, mode: 'confirm' });

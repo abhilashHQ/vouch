@@ -7,6 +7,7 @@ import {
   LoaderCircle,
   MessageSquare,
   Search,
+  ShieldAlert,
   Square,
   X,
   type LucideIcon,
@@ -20,7 +21,7 @@ import { BrandLogo } from './brand-logo';
 
 export type ChatRow = Pick<
   SessionSummary,
-  'id' | 'title' | 'repoUrl' | 'lastStatus' | 'publishState' | 'prNumber'
+  'id' | 'title' | 'repoUrl' | 'lastStatus' | 'publishState' | 'prNumber' | 'blocked'
 > & { age: string };
 
 const LOOK: Record<ChatState, { Icon: LucideIcon; cls: string; label: string }> = {
@@ -28,6 +29,7 @@ const LOOK: Record<ChatState, { Icon: LucideIcon; cls: string; label: string }> 
   working: { Icon: LoaderCircle, cls: 'text-faint animate-spin', label: 'Working' },
   waiting: { Icon: CircleDot, cls: 'text-wait', label: 'Waiting for you' },
   failed: { Icon: X, cls: 'text-bad', label: 'Failed' },
+  blocked: { Icon: ShieldAlert, cls: 'text-bad', label: 'Blocked by checks' },
   publish_failed: { Icon: X, cls: 'text-bad', label: "The push didn't go through" },
   publishing: { Icon: LoaderCircle, cls: 'text-faint animate-spin', label: 'Pushing' },
   pr: { Icon: GitPullRequest, cls: 'text-ok', label: 'Pull request opened' },
