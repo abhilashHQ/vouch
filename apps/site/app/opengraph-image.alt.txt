@@ -1,1 +1,1 @@
-The Tarebox builder cloud, a knitted cloud in a yellow hard hat holding a wrench and a code sign
+Tarebox, the software engineer that proves its work
