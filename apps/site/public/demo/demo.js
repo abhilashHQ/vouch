@@ -558,21 +558,34 @@ ${worklog('Worked for 32s, 5 steps', READS + step('file-code', 'Read', 'src/rout
       main();
       rev();
     } else page();
+    tell();
+  }
+  function tell() {
     if (parent !== window) parent.postMessage({ tarebox: S.state }, location.origin);
   }
-  function verify() {
-    S.state = 'verifying';
+  function to(state) {
+    S.state = state;
     S.step = 0;
-    S.tab = 'checks';
+    update();
+  }
+  // Another screen may have something typed in it, so only the chat is redrawn.
+  function update() {
+    if (S.view !== 'chat') {
+      side();
+      return tell();
+    }
     draw();
     $('scroll').scrollTop = 1e5;
+  }
+  function verify() {
+    S.tab = 'checks';
+    to('verifying');
     [700, 1100, 2600].forEach((ms, i) =>
       setTimeout(() => {
         if (S.state !== 'verifying') return;
         S.step = i + 1;
         if (i === 2) S.state = 'passed';
-        draw();
-        $('scroll').scrollTop = 1e5;
+        update();
       }, ms),
     );
   }
@@ -587,11 +600,6 @@ ${worklog('Worked for 32s, 5 steps', READS + step('file-code', 'Read', 'src/rout
       return;
     }
     const d = b.dataset;
-    const to = (state) => {
-      S.state = state;
-      draw();
-      $('scroll').scrollTop = 1e5;
-    };
     if (d.view) {
       S.view = d.view;
       S.menu = false;
@@ -646,14 +654,11 @@ ${worklog('Worked for 32s, 5 steps', READS + step('file-code', 'Read', 'src/rout
         verify();
         await wait(6500);
         if (!on) break;
-        S.state = 'opened';
         S.tab = 'changes';
-        draw();
+        to('opened');
         await wait(4500);
         if (!on) break;
-        S.state = 'waiting';
-        draw();
-        $('scroll').scrollTop = 1e5;
+        to('waiting');
       }
     })();
   }

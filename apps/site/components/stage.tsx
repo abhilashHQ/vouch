@@ -8,12 +8,14 @@ import { SteelPlate } from './steel-plate';
 const mount = (el: HTMLElement) =>
   import('@/lib/scenes/weight').then(({ mountWeight }) => mountWeight(el));
 
-type State = 'waiting' | 'verifying' | 'passed' | 'opened';
+type State = 'waiting' | 'verifying' | 'passed' | 'opened' | 'expired' | 'stopped';
 const STATUS: Record<State, string> = {
   waiting: 'NEEDS YOU',
   verifying: 'TESTING',
   passed: 'READY',
   opened: 'PR OPEN',
+  expired: 'DENIED',
+  stopped: 'STOPPED',
 };
 const TESTS = 162;
 
@@ -28,11 +30,11 @@ function Readout({ state }: { state: State }) {
     );
     return () => clearInterval(timer);
   }, [state]);
-  const passed = state === 'verifying' ? count : TESTS;
+  const tests = { verifying: count, passed: TESTS, opened: TESTS }[state as string];
   const cells = [
     ['Job', 'Team invites'],
     ['Diff', '+54 −1'],
-    ['Tests', state === 'waiting' ? '---' : `${String(passed).padStart(3, '0')}/${TESTS}`],
+    ['Tests', tests === undefined ? '---' : `${String(tests).padStart(3, '0')}/${TESTS}`],
     ['Status', STATUS[state]],
   ];
   return (

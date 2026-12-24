@@ -147,19 +147,19 @@ cp .env.example .env && chmod 600 .env
 nano .env
 ```
 
-| Variable                                  | Value                                                      |
-| ----------------------------------------- | ---------------------------------------------------------- |
-| `TAREBOX_DOMAIN`                          | `<domain>`                                                 |
-| `TAREBOX_IMAGE`, `TAREBOX_TAG`            | `ghcr.io/abhilash2429/tarebox`, `latest` (or a commit sha) |
-| `SANDBOX_IMAGE`                           | `ghcr.io/abhilash2429/tarebox-sandbox:latest`              |
-| `DOCKER_GID`                              | from `bootstrap.sh`                                        |
-| `TAREBOX_PASSWORD_HASH`, `SESSION_SECRET` | from above                                                 |
-| `DEFAULT_TENANT_API_KEY`                  | generated above, shared only by the API and web server     |
-| `DATABASE_URL`                            | Neon's pooled connection string                            |
-| `DATABASE_URL_UNPOOLED`                   | Neon's direct connection string, for the worker's LISTEN   |
-| `LLM_PROVIDER`, `LLM_MODEL`, a key        | the default model and its API key                          |
-| `GITHUB_APP_ID`                           | the GitHub App's id (empty disables publishing)            |
-| `GITHUB_APP_PRIVATE_KEY_FILE`             | `./github-app.pem`                                         |
+| Variable                                  | Value                                                    |
+| ----------------------------------------- | -------------------------------------------------------- |
+| `TAREBOX_DOMAIN`                          | `<domain>`                                               |
+| `TAREBOX_IMAGE`, `TAREBOX_TAG`            | `ghcr.io/abhilashhq/tarebox`, `latest` (or a commit sha) |
+| `SANDBOX_IMAGE`                           | `ghcr.io/abhilashhq/tarebox-sandbox:latest`              |
+| `DOCKER_GID`                              | from `bootstrap.sh`                                      |
+| `TAREBOX_PASSWORD_HASH`, `SESSION_SECRET` | from above                                               |
+| `DEFAULT_TENANT_API_KEY`                  | generated above, shared only by the API and web server   |
+| `DATABASE_URL`                            | Neon's pooled connection string                          |
+| `DATABASE_URL_UNPOOLED`                   | Neon's direct connection string, for the worker's LISTEN |
+| `LLM_PROVIDER`, `LLM_MODEL`, a key        | the default model and its API key                        |
+| `GITHUB_APP_ID`                           | the GitHub App's id (empty disables publishing)          |
+| `GITHUB_APP_PRIVATE_KEY_FILE`             | `./github-app.pem`                                       |
 
 The worker wakes on a Postgres `LISTEN`, which needs a direct session. Neon's pooler is PgBouncer
 in transaction mode and drops the subscription, so the worker refuses to start when `DATABASE_URL`
@@ -198,8 +198,8 @@ containers don't migrate on start.
 ## 6. Start it
 
 CI builds the images on every push to `main` once the checks pass, and publishes them to GitHub's
-container registry as `ghcr.io/abhilash2429/tarebox-{web,api,worker,sandbox}`, tagged `latest` and with
-the full commit sha. The first time, make the four packages public (GitHub → your profile →
+container registry as `ghcr.io/abhilashhq/tarebox-{web,api,gateway,worker,sandbox}`, tagged `latest` and with
+the full commit sha. The first time, make the five packages public (GitHub → your profile →
 Packages → each package → Package settings → Change visibility); they contain no secrets. To keep
 them private instead, log the instance in once with a token that has only `read:packages`:
 `docker login ghcr.io -u abhilash2429`.
