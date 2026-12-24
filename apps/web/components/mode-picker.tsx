@@ -15,25 +15,25 @@ const MODES: {
   {
     id: 'plan',
     label: 'Plan',
-    detail: 'read only, answers and plans',
+    detail: 'Read only. Answers and plans.',
     Icon: ClipboardList,
     approvals: false,
   },
   {
     id: 'confirm',
     label: 'Ask before acting',
-    detail: 'you approve each edit and command',
+    detail: 'You approve each edit and command.',
     Icon: Hand,
     approvals: true,
   },
   {
     id: 'edits',
     label: 'Accept edits',
-    detail: 'edits go through, commands wait for you',
+    detail: 'Edits go through. Commands wait for you.',
     Icon: FilePen,
     approvals: true,
   },
-  { id: 'auto', label: 'Auto', detail: 'nothing waits for you', Icon: Zap, approvals: false },
+  { id: 'auto', label: 'Auto', detail: 'Nothing waits for you.', Icon: Zap, approvals: false },
 ];
 
 const LAST_MODE = 'vouch-mode';
@@ -52,12 +52,14 @@ export function ModePicker({
   onChange,
   approvals = true,
   disabled,
+  side,
 }: {
   mode: RunMode;
   onChange: (mode: RunMode) => void;
   /** False when the engine can't stop for approvals (ChatGPT through Codex). */
   approvals?: boolean;
   disabled?: boolean;
+  side?: 'top' | 'bottom';
 }) {
   const shown = !approvals && mode !== 'plan' ? 'auto' : mode;
   const current = MODES.find((m) => m.id === shown)!;
@@ -65,25 +67,24 @@ export function ModePicker({
     <>
       <input type="hidden" name="mode" value={shown} />
       <Picker
+        name="Mode"
         label={current.label}
-        icon={<current.Icon className="size-3.5" />}
-        placeholder=""
+        icon={<current.Icon aria-hidden className="size-4" />}
         searchable={false}
-        mono={false}
+        {...(side ? { side } : {})}
         selected={shown}
         disabled={disabled}
         items={MODES.map((m) => ({
           id: m.id,
           label: m.label,
-          detail: m.approvals && !approvals ? 'not with ChatGPT (Codex)' : m.detail,
-          icon: <m.Icon className="size-4 text-muted" />,
+          detail: m.approvals && !approvals ? 'Not with ChatGPT (Codex)' : m.detail,
+          icon: <m.Icon className="size-4 text-faint" />,
           disabled: m.approvals && !approvals,
         }))}
         onSelect={(id) => {
           localStorage.setItem(LAST_MODE, id);
           onChange(id as RunMode);
         }}
-        empty=""
       />
     </>
   );

@@ -1,17 +1,19 @@
 'use client';
 
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp, Square } from 'lucide-react';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { cancelRunAction, sendMessageAction } from '@/app/actions';
 import { useShowPendingTurn } from '@/components/pending-turn';
-import type { FormState, RunMode } from '@/lib/types';
-import { prompt } from '@/lib/ui';
+import type { FormState, RunMode, Session } from '@/lib/types';
+import { composer, send } from '@/lib/ui';
 import { ModePicker } from './mode-picker';
+import { ModelLink } from './model-link';
 
-export function grow(el: HTMLTextAreaElement | null) {
+export function grow(el: HTMLTextAreaElement | null, max = 240) {
   if (!el) return;
   el.style.height = 'auto';
-  el.style.height = `${Math.min(el.scrollHeight, 240)}px`;
+  const border = el.offsetHeight - el.clientHeight;
+  el.style.height = `${Math.min(el.scrollHeight + border, max)}px`;
 }
 
 export function Composer({
@@ -19,13 +21,13 @@ export function Composer({
   activeRunId,
   repo,
   defaultMode,
-  approvals,
+  config,
 }: {
   sessionId: string;
   activeRunId: string | null;
   repo: boolean;
   defaultMode: RunMode;
-  approvals: boolean;
+  config: Session['config'];
 }) {
   const [mode, setMode] = useState(defaultMode);
   const showPending = useShowPendingTurn();
@@ -34,7 +36,7 @@ export function Composer({
   const [state, action, pending] = useActionState<FormState, FormData>(async (prev, data) => {
     const message = String(data.get('message') ?? '').trim();
     if (message) {
-      showPending({ message, mode });
+      showPending({ message, mode: repo ? mode : null });
       if (input.current) {
         input.current.value = '';
         grow(input.current);
@@ -59,61 +61,59 @@ export function Composer({
   }, [state.error, state.fields]);
 
   return (
-    <div className="sticky bottom-0 bg-gradient-to-t from-bg from-60% to-transparent pt-8 pb-4">
-      <form ref={form} action={action} className={prompt.shell}>
-        <div className={prompt.inner}>
-          <textarea
-            ref={input}
-            className={prompt.textarea}
-            name="message"
-            rows={1}
-            placeholder={busy ? 'vouch is working…' : 'Reply to vouch…'}
-            defaultValue={state.error ? state.fields?.message : undefined}
-            disabled={busy || pending}
-            onInput={(e) => grow(e.currentTarget)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                e.currentTarget.form?.requestSubmit();
-              }
-            }}
-          />
-          <div className="flex items-center gap-2 pt-1">
-            {repo && (
-              <ModePicker
-                mode={mode}
-                onChange={setMode}
-                approvals={approvals}
-                disabled={busy || pending}
-              />
-            )}
-            <span className="mr-auto min-w-0 truncate text-xs text-bad">{state.error}</span>
-            {busy ? (
-              <button
-                formAction={cancelRunAction.bind(null, activeRunId)}
-                className={prompt.send}
-                aria-label="Stop"
-                title="Stop"
-              >
-                <span className="size-2.5 rounded-[2px] bg-current" />
-              </button>
-            ) : (
-              <button
-                className={prompt.send}
-                disabled={pending}
-                aria-label="Send"
-                title="Send (Enter)"
-              >
-                <ArrowUp className="size-4" strokeWidth={2.25} />
-              </button>
-            )}
-          </div>
+    <div className="sticky bottom-0 bg-surface pb-4">
+      <form ref={form} action={action} className={composer.box}>
+        <textarea
+          ref={input}
+          data-bare
+          className={`${composer.input} min-h-11 text-sm leading-[22px]`}
+          name="message"
+          rows={1}
+          aria-label="Message"
+          placeholder={
+            busy ? 'You can reply when this turn finishes' : 'Reply, or ask for the next change'
+          }
+          defaultValue={state.error ? state.fields?.message : undefined}
+          disabled={busy || pending}
+          onInput={(e) => grow(e.currentTarget)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
+        />
+        {state.error && (
+          <p role="alert" className="px-4 pt-1 text-xs text-bad">
+            {state.error}
+          </p>
+        )}
+        <div className="flex items-center gap-1 p-2">
+          {repo && (
+            <ModePicker
+              mode={mode}
+              onChange={setMode}
+              approvals={config.engine !== 'codex'}
+              disabled={busy || pending}
+            />
+          )}
+          <ModelLink config={config} />
+          {busy ? (
+            <button
+              formAction={cancelRunAction.bind(null, activeRunId)}
+              className={`${send} !bg-fg !text-bg`}
+              aria-label="Stop"
+              title="Stop"
+            >
+              <Square aria-hidden className="size-3 fill-current" />
+            </button>
+          ) : (
+            <button className={send} disabled={pending} aria-label="Send" title="Send (Enter)">
+              <ArrowUp aria-hidden className="size-4" />
+            </button>
+          )}
         </div>
       </form>
-      <p className="mt-2 text-center text-[11px] text-faint">
-        {repo ? 'vouch works in an isolated sandbox. ' : ''}
-        Enter to send · Shift+Enter for a new line
-      </p>
     </div>
   );
 }

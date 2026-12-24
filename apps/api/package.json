@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node --env-file=../../.env --watch src/server.ts",
     "start": "node src/server.ts",
+    "demo": "node scripts/demo.ts",
     "lint": "eslint .",
     "typecheck": "tsc",
     "test": "vitest run"

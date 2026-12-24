@@ -2,132 +2,96 @@
 
 import {
   ChevronRight,
-  FilePlus2,
-  FileText,
+  FileCode,
+  FilePlusCorner,
   FlaskConical,
   FolderSearch,
   Hand,
   Pencil,
   Search,
   Terminal,
-  Wrench,
   type LucideIcon,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { describeRetry, describeRunning, describeStep, type StepLabel } from '@/lib/steps';
 import { elapsed } from '@/lib/format';
-import type { LivePhase, LiveRetry, RunEvent, RunningTool, ToolEventData } from '@/lib/types';
+import { describeStep } from '@/lib/steps';
+import { toolCount, wasDenied } from '@/lib/tools';
+import type { RunEvent, ToolEventData } from '@/lib/types';
 import { MarkdownText } from './markdown';
-
-const PHASES: Record<LivePhase['phase'], string> = {
-  clone: 'Cloning the repository',
-  sandbox: 'Starting the sandbox',
-  restore: 'Restoring earlier changes',
-  setup: 'Installing dependencies',
-  agent: 'Thinking',
-  verify: 'Running the tests',
-};
-
-function Ticker({ since }: { since: string }) {
-  const [text, setText] = useState('');
-  useEffect(() => {
-    const tick = () => setText(elapsed(since, null));
-    tick();
-    const timer = setInterval(tick, 1000);
-    return () => clearInterval(timer);
-  }, [since]);
-  return text ? <span className="text-faint tabular-nums">{text}</span> : null;
-}
-
-function activity(
-  events: RunEvent[],
-  phase: LivePhase | null,
-  running: RunningTool | null,
-  retry: LiveRetry | null,
-): StepLabel {
-  if (retry) return { verb: `${describeRetry(retry.kind)}, try ${retry.n + 1} of ${retry.of}` };
-  if (running) return describeRunning(running);
-  if (phase?.phase === 'setup' && phase.detail === 'cache') {
-    return { verb: 'Restoring cached dependencies' };
-  }
-  if (phase?.phase === 'sandbox' && phase.detail === 'resume') {
-    return { verb: 'Resuming the sandbox' };
-  }
-  if (phase && phase.phase !== 'agent') {
-    return {
-      verb: PHASES[phase.phase],
-      ...(phase.phase === 'setup' && phase.detail ? { target: phase.detail } : {}),
-    };
-  }
-  return { verb: events.length > 0 || phase ? 'Thinking' : 'Starting' };
-}
 
 const ICONS: Record<string, LucideIcon> = {
   grep: Search,
   glob: FolderSearch,
-  view_file: FileText,
+  view_file: FileCode,
   str_replace_edit: Pencil,
-  create_file: FilePlus2,
+  create_file: FilePlusCorner,
   changed_file: Pencil,
   run_command: Terminal,
   run_tests: FlaskConical,
 };
 
 export function EditPreview({ args }: { args: Record<string, unknown> }) {
-  const rows = (sign: string, value: unknown, cls: string) =>
+  const rows = (sign: string, value: unknown, cls: string, mark: string) =>
     String(value ?? '')
       .split('\n')
       .map((l, i) => (
-        <div key={`${sign}${i}`} className={`px-3 whitespace-pre ${cls}`}>
-          <span className="mr-2 select-none opacity-60">{sign}</span>
+        <div key={`${sign}${i}`} className={`w-max min-w-full px-3 whitespace-pre ${cls}`}>
+          <span className={`mr-2 select-none ${mark}`}>{sign}</span>
           {l}
         </div>
       ));
   return (
-    <div className="overflow-x-auto rounded-lg border border-line bg-code py-2 font-mono text-[12px] leading-5">
-      {rows('−', args.old_str, 'bg-bad-soft')}
-      {rows('+', args.new_str, 'bg-ok-soft')}
+    <div
+      tabIndex={0}
+      className="max-h-72 overflow-auto rounded-lg border border-line bg-code py-2 font-mono text-xs leading-5 text-fg"
+    >
+      {rows('−', args.old_str, 'bg-del', 'text-bad')}
+      {rows('+', args.new_str, 'bg-add', 'text-ok')}
     </div>
   );
 }
 
-function Step({ data }: { data: ToolEventData }) {
-  const { verb, target, extra } = describeStep(data);
-  const Icon = ICONS[data.name] ?? Terminal;
+function Extra({ children }: { children: string }) {
   return (
-    <details className="group/step">
-      <summary className="flex w-fit max-w-full min-w-0 cursor-pointer list-none items-center gap-2 rounded-md text-sm text-muted transition-colors outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-line-strong">
-        <Icon className={`size-4 shrink-0 ${data.isError ? 'text-bad' : ''}`} />
-        <span className="min-w-0 truncate">
-          <span className={data.isError ? 'text-bad' : ''}>{verb}</span>
-          {target && <span className="ml-1.5 font-mono text-[12.5px] text-fg/80">{target}</span>}
-          {extra && (
-            <span className="ml-1 font-mono text-[11.5px] tabular-nums">
-              {extra.split(' ').map((part, i) =>
-                part.startsWith('+') ? (
-                  <span key={i} className="ml-1 text-ok">
-                    {part}
-                  </span>
-                ) : part.startsWith('−') ? (
-                  <span key={i} className="ml-1 text-bad">
-                    {part}
-                  </span>
-                ) : (
-                  <span key={i}> {part}</span>
-                ),
-              )}
-            </span>
-          )}
+    <span className="font-mono text-xs tabular-nums">
+      {children.split(' ').map((part, i) => (
+        <span
+          key={i}
+          className={part.startsWith('+') ? 'text-ok' : part.startsWith('−') ? 'text-bad' : ''}
+        >
+          {i > 0 && ' '}
+          {part}
         </span>
-        <ChevronRight className="-ml-1 size-4 shrink-0 opacity-0 transition group-hover/step:opacity-100 group-open/step:rotate-90 group-open/step:opacity-100" />
+      ))}
+    </span>
+  );
+}
+
+export function Step({ data }: { data: ToolEventData }) {
+  const denied = wasDenied(data);
+  const label = describeStep({ ...data, isError: data.isError && !denied });
+  const verb = denied ? 'Denied' : label.verb;
+  const Icon = denied ? Hand : (ICONS[data.name] ?? Terminal);
+  const failed = data.isError && !denied;
+  return (
+    <details className="group/step text-[13px] leading-5 text-muted">
+      <summary className="flex h-8 cursor-pointer list-none items-center gap-2 rounded-md hover:text-fg">
+        <Icon
+          aria-hidden
+          className={`size-4 shrink-0 ${failed ? 'text-bad' : denied ? 'text-faint' : 'text-brand-line'}`}
+        />
+        <span className="min-w-0 flex-1 truncate">
+          <span className={failed ? 'text-bad' : ''}>{verb}</span>{' '}
+          {label.target && <span className="font-mono text-xs text-fg">{label.target}</span>}
+          {failed && data.name === 'run_command' && <span className="text-bad"> failed</span>}
+        </span>
+        {label.extra && !denied && <Extra>{label.extra}</Extra>}
       </summary>
-      <div className="mt-2 mb-1 ml-[7px] grid min-w-0 grid-cols-1 gap-2 pl-4">
-        {data.name === 'str_replace_edit' && data.args && !data.isError && (
-          <EditPreview args={data.args} />
-        )}
-        {data.output && (
+      <div className="grid grid-cols-1 gap-2 pt-1 pb-2 pl-6">
+        {data.name === 'str_replace_edit' && data.args && <EditPreview args={data.args} />}
+        {data.output && !denied && (
           <pre
-            className={`max-h-72 overflow-auto rounded-lg border p-3 font-mono text-[12px] leading-5 whitespace-pre-wrap ${data.isError ? 'border-bad/20 bg-bad-soft text-bad' : 'border-line bg-code text-muted'}`}
+            tabIndex={0}
+            className={`max-h-72 overflow-auto rounded-lg border border-line bg-code p-3 font-mono text-xs leading-5 whitespace-pre-wrap ${failed ? 'text-bad' : ''}`}
           >
             {data.output}
           </pre>
@@ -137,82 +101,51 @@ function Step({ data }: { data: ToolEventData }) {
   );
 }
 
+const steps = (n: number) => `${n} step${n === 1 ? '' : 's'}`;
+
 export function WorkLog({
   events,
   active,
-  phase = null,
   startedAt,
   finishedAt,
   reply,
-  waiting = false,
-  running = null,
-  retry = null,
-  stepSince = null,
 }: {
   events: RunEvent[];
   active: boolean;
-  phase?: LivePhase | null;
   startedAt: string | null;
   finishedAt: string | null;
   reply: string | null;
-  waiting?: boolean;
-  running?: RunningTool | null;
-  retry?: LiveRetry | null;
-  stepSince?: string | null;
 }) {
   const items = events.filter(
     (e) =>
       (e.type === 'tool' && e.data.name !== 'finish') ||
       (e.type === 'llm' && e.data.text?.trim() && e.data.text.trim() !== reply?.trim()),
   );
-  const tools = items.filter((e) => e.type === 'tool').length;
-  const now: StepLabel = waiting
-    ? { verb: 'Waiting for you' }
-    : activity(events, phase, running, retry);
-
-  const tickFrom = stepSince ?? startedAt;
-  if (!active && items.length === 0) return null;
+  if (items.length === 0) return null;
+  const count = steps(toolCount(events));
 
   return (
-    <details open={active} className="group/log text-muted">
-      <summary className="flex w-fit max-w-full min-w-0 cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-[13px] transition-colors outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-line-strong">
-        {active && waiting ? (
-          <Hand className="size-3.5 shrink-0 text-warn" />
-        ) : (
-          <Wrench className="size-3.5 shrink-0" />
-        )}
-        {active ? (
-          <span className="flex min-w-0 items-center gap-2">
-            <span className={`truncate ${waiting ? 'text-fg' : 'shimmer-text'}`}>
-              {now.verb}
-              {now.target && <span className="ml-1.5 font-mono text-[12px]">{now.target}</span>}
-            </span>
-            {tickFrom && <Ticker since={tickFrom} />}
-          </span>
-        ) : (
-          <span className="min-w-0 truncate">
-            Worked for {elapsed(startedAt, finishedAt)}
-            <span className="text-faint">
-              {' '}
-              · {tools} step{tools === 1 ? '' : 's'}
-            </span>
-          </span>
-        )}
-        <ChevronRight className="size-3.5 shrink-0 transition-transform group-open/log:rotate-90" />
+    <details open={active} className="group/log text-[13px] leading-5 text-muted">
+      <summary className="flex h-7 w-fit cursor-pointer list-none items-center gap-2 rounded-md hover:text-fg">
+        <ChevronRight
+          aria-hidden
+          className="size-4 shrink-0 transition-transform group-open/log:rotate-90"
+        />
+        {active
+          ? `Working, ${count} so far`
+          : `Worked for ${elapsed(startedAt, finishedAt)}, ${count}`}
       </summary>
-      {items.length > 0 && (
-        <div className="mt-2 ml-[6px] grid min-w-0 grid-cols-1 gap-2 border-l border-line pl-4">
-          {items.map((e) =>
-            e.type === 'tool' ? (
-              <Step key={e.seq} data={e.data} />
-            ) : (
-              <div key={e.seq} className="py-0.5">
-                <MarkdownText size="sm">{e.data.text!.trim()}</MarkdownText>
-              </div>
-            ),
-          )}
-        </div>
-      )}
+      <div className="ml-[7px] grid min-w-0 grid-cols-1 border-l border-line-strong pl-4">
+        {items.map((e) =>
+          e.type === 'tool' ? (
+            <Step key={e.seq} data={e.data} />
+          ) : (
+            <div key={e.seq} className="py-1.5">
+              <MarkdownText size="sm">{e.data.text!.trim()}</MarkdownText>
+            </div>
+          ),
+        )}
+      </div>
     </details>
   );
 }

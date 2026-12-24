@@ -103,6 +103,8 @@ export type CreateSessionInput = {
 export type SessionSummary = Session & {
   turns: number;
   lastStatus: RunStatus | null;
+  /** The checks stop the latest turn that could edit from being committed. */
+  blocked: boolean;
 };
 
 export type Commit = typeof commits.$inferSelect;

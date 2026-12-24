@@ -14,6 +14,7 @@ import {
   sendMessage,
   type ApiError,
 } from '@/lib/api';
+import { APP_NAME } from '@/lib/brand';
 import { requireSession } from '@/lib/session';
 import { PROVIDERS, type FormState, type RunMode, type Settings } from '@/lib/types';
 
@@ -98,7 +99,7 @@ export async function sendMessageAction(
   if (!res.ok) {
     const error =
       res.status === 409
-        ? 'vouch is still working on your last message.'
+        ? `${APP_NAME} is still working on your last message.`
         : describe(res.status, res.body);
     return { error, fields: { message } };
   }

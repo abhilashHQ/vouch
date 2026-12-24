@@ -6,6 +6,7 @@ export type Manager = 'npm' | 'pnpm' | 'yarn' | 'bun';
 export type SetupPlan = { manager: Manager; command: string };
 
 export const SETUP_TIMEOUT_MS = 300_000;
+export const FIRST_TRY_MS = 120_000;
 export const SETUP_CACHE = '/workspace/.vouch-cache';
 
 export class SetupError extends Error {
@@ -102,16 +103,25 @@ export const INCREMENTAL: Partial<Record<Manager, string>> = {
   npm: `npm install --no-save ${NPM_FLAGS}`,
 };
 
+const REMOVE_MODULES = 'find . -name node_modules -type d -prune -exec rm -rf {} +';
+
+/**
+ * A download can stall without an error, and npm then waits out its own 5 minutes. So the first try
+ * is cut short, and the second gets the full time: finished downloads are cached, so it only has to
+ * fetch what is missing.
+ */
 async function install(sandbox: Sandbox, root: string, command: string): Promise<ExecResult> {
-  const attempt = () =>
+  const attempt = (timeoutMs: number) =>
     sandbox.exec(`mkdir -p ${SETUP_CACHE}/home && ${command}`, {
       cwd: root,
       env: SETUP_ENV,
-      timeoutMs: SETUP_TIMEOUT_MS,
+      timeoutMs,
     });
-  const res = await attempt();
-  const retry = res.exitCode !== 0 && !res.timedOut && NETWORK_ERROR.test(res.stdout + res.stderr);
-  return retry ? attempt() : res;
+  const res = await attempt(FIRST_TRY_MS);
+  // A half-written package would pass for an installed one.
+  if (res.timedOut) await sandbox.exec(REMOVE_MODULES, { cwd: root });
+  const retry = res.timedOut || (res.exitCode !== 0 && NETWORK_ERROR.test(res.stdout + res.stderr));
+  return retry ? attempt(SETUP_TIMEOUT_MS) : res;
 }
 
 function failure(command: string, res: ExecResult): SetupError {
@@ -150,7 +160,7 @@ export async function runIncrementalSetup(
       return true;
     }
     onFallback(failure(command, res).message.split('\n')[0]!);
-    await sandbox.exec('find . -name node_modules -type d -prune -exec rm -rf {} +', { cwd: root });
+    await sandbox.exec(REMOVE_MODULES, { cwd: root });
   }
   await runSetup(sandbox, root, plan);
   return false;

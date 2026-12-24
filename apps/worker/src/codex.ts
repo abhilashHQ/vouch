@@ -97,10 +97,23 @@ type CodexLine = {
   message?: string;
 };
 
-/** Codex runs every command as `/bin/bash -lc '<cmd>'`; the trace keeps only `<cmd>`. */
+/**
+ * Codex runs every command as `/bin/bash -lc <cmd>`; the trace keeps only `<cmd>`. The command is
+ * one shell word, which can mix single quotes, double quotes and escapes.
+ */
 export function shellCommand(command: string): string {
-  const m = /^\S*\/(?:ba)?sh -l?c '((?:[^']|'\\'')*)'$/s.exec(command);
-  return m ? m[1]!.replaceAll(`'\\''`, `'`) : command;
+  const wrapper = /^\S*\/(?:ba)?sh -l?c /.exec(command)?.[0];
+  if (!wrapper) return command;
+  const word = command.slice(wrapper.length);
+  const part = /'([^']*)'|"((?:[^"\\]|\\.)*)"|\\(.)|([^\s'"\\;&|<>()$`]+)/sy;
+  let out = '';
+  while (part.lastIndex < word.length) {
+    const m = part.exec(word);
+    if (!m) return command;
+    const [, single, double, escaped, bare] = m;
+    out += single ?? double?.replace(/\\([\\"$`])/g, '$1') ?? escaped ?? bare ?? '';
+  }
+  return out || command;
 }
 
 /** Turns `codex exec --json` lines into vouch's agent events. */
@@ -198,7 +211,86 @@ export function codexEvents(onEvent: (event: AgentEvent) => void, root = '') {
 
   return {
     line,
+    changed: (path: string, kind: ChangeKind) =>
+      tool('changed_file', { path, kind }, false, '', `edit-${path}`),
     result: () => ({ usage, summary, completed, failure }),
+  };
+}
+
+type ChangeKind = 'add' | 'update' | 'delete';
+
+const MAX_EDITS = 200;
+
+// One "<status> <hash> <path>" record per file that differs from the last commit. Optional locks are
+// off so this never gets in the way of a git command Codex is running.
+const CHANGED_FILES = `
+export GIT_OPTIONAL_LOCKS=0
+{
+  git diff --name-status --no-renames --no-ext-diff -z HEAD
+  git ls-files --others --exclude-standard --exclude=node_modules -z |
+    while IFS= read -r -d '' f; do printf 'A\\0%s\\0' "$f"; done
+} | head -z -n ${MAX_EDITS * 2} | while IFS= read -r -d '' s && IFS= read -r -d '' f; do
+  hash=$(git hash-object -- "$f" 2>/dev/null) || hash=-
+  printf '%s %s %s\\0' "$s" "$hash" "$f"
+done`;
+
+const KINDS: Record<string, ChangeKind> = { A: 'add', D: 'delete' };
+
+/** Codex often edits files from the shell and reports only the command, so look at the repo too. */
+export async function watchEdits(
+  box: Sandbox,
+  root: string,
+  onEdit: (path: string, kind: ChangeKind) => void,
+) {
+  const read = async () => {
+    // No short timeout: a command that times out makes the sandbox kill everything running in it.
+    const res = await box.exec(['bash', '-c', CHANGED_FILES], {
+      cwd: root,
+      timeoutMs: CODEX_TIMEOUT_MS,
+    });
+    if (res.exitCode !== 0 || res.truncated) return null;
+    return new Map(
+      res.stdout.split('\0').flatMap((record): [string, { kind: ChangeKind; hash: string }][] => {
+        const m = /^(\S+) (\S+) (.+)$/s.exec(record);
+        return m ? [[m[3]!, { kind: KINDS[m[1]!] ?? 'update', hash: m[2]! }]] : [];
+      }),
+    );
+  };
+
+  const before = await read().catch(() => null);
+  const reported = new Set<string>();
+  let running: Promise<void> | null = null;
+  let again = false;
+
+  const look = async () => {
+    do {
+      again = false;
+      const now = await read().catch(() => null);
+      if (!now) return;
+      for (const [path, { kind, hash }] of now) {
+        if (before!.get(path)?.hash === hash || reported.has(path)) continue;
+        if (reported.size >= MAX_EDITS) return;
+        reported.add(path);
+        onEdit(path, kind);
+      }
+    } while (again);
+  };
+
+  const check = () => {
+    if (!before) return;
+    if (running) again = true;
+    else running = look().finally(() => (running = null));
+  };
+
+  return {
+    check,
+    /** Codex reported this one itself. */
+    seen: (path: string) => void reported.add(path),
+    /** Looks once more and waits for it. */
+    finish: async () => {
+      check();
+      await running;
+    },
   };
 }
 
@@ -229,7 +321,15 @@ function lineSplitter(onLine: (line: string) => void): Writable {
 export async function runCodex(opts: CodexOptions): Promise<CodexResult> {
   const { box } = opts;
   const auth = await opts.auth.read();
-  const events = codexEvents((e) => opts.onEvent?.(e), opts.root);
+  const events = codexEvents((e) => {
+    opts.onEvent?.(e);
+    if (e.type !== 'tool' || e.name !== 'changed_file') edits?.check();
+    else edits?.seen((e.args as { path: string }).path);
+  }, opts.root);
+  const edits =
+    opts.mode === 'plan' || opts.repo === false
+      ? null
+      : await watchEdits(box, opts.root, events.changed);
 
   const wrote = await box.exec(
     ['sh', '-c', `umask 077 && mkdir -p ${CODEX_HOME} && cat > ${CODEX_HOME}/auth.json`],
@@ -262,6 +362,7 @@ export async function runCodex(opts: CodexOptions): Promise<CodexResult> {
         timeoutMs: opts.timeoutMs ?? CODEX_TIMEOUT_MS,
       },
     );
+    await edits?.finish();
   } catch (error) {
     crashed = { error };
   }

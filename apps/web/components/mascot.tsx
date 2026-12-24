@@ -10,7 +10,6 @@ import waitingHead from '@/assets/mascot/waiting-head.webp';
 import waiting from '@/assets/mascot/waiting.webp';
 import workingHead from '@/assets/mascot/working-head.webp';
 import working from '@/assets/mascot/working.webp';
-import type { RunStatus } from '@/lib/types';
 
 export type Pose = 'idle' | 'working' | 'waiting' | 'done' | 'failed';
 
@@ -31,22 +30,6 @@ const ALT: Record<Pose | 'hero', string> = {
   failed: 'the vouch cloud, stuck',
   hero: 'the vouch cloud with a wrench and a code sign',
 };
-
-export function poseFor(status: RunStatus | null): Pose {
-  switch (status) {
-    case 'running':
-      return 'working';
-    case 'waiting':
-      return 'waiting';
-    case 'succeeded':
-      return 'done';
-    case 'failed':
-    case 'error':
-      return 'failed';
-    default:
-      return 'idle';
-  }
-}
 
 /** The full pose, for 40px and up. Below that the detail turns to mush, so use MascotHead. */
 export function Mascot({

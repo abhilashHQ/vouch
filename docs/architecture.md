@@ -75,9 +75,9 @@ flowchart LR
 
 ## Publishing
 
-The user commits when work is ready, with a message drafted by the model and edited in a
-dialog. Create PR queues a publish job: the worker pushes one git commit per saved commit to a
-`vouch/<title>-<id>` branch, as the app's bot, and opens the pull request with a generated title
+The user commits when work is ready, with a message the model drafts on request and the user
+edits in the review panel. Create PR queues a publish job: the worker pushes one git commit per
+saved commit to a `vouch/<title>-<id>` branch, as the app's bot, and opens the pull request with a generated title
 and description. Pushes only move the branch forward. The installation token is scoped to one
 repository, lives about an hour, reaches git only as an environment-provided header, and never
 enters a sandbox.

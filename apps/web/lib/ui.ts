@@ -1,16 +1,22 @@
 const base =
-  'inline-flex shrink-0 items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-line-strong disabled:pointer-events-none disabled:opacity-45 [&_svg]:shrink-0';
+  'inline-flex shrink-0 items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-colors disabled:pointer-events-none aria-disabled:cursor-default aria-disabled:opacity-60 [&_svg]:shrink-0';
+const landing =
+  'outline-none focus-visible:ring-2 focus-visible:ring-line-strong disabled:opacity-45';
+const off = 'disabled:bg-hover disabled:text-faint disabled:ring-0';
 
 const variants = {
-  primary: 'bg-fg text-bg hover:bg-fg/85',
-  outline: 'border border-line bg-bg text-fg hover:bg-hover',
-  ghost: 'text-muted hover:bg-hover hover:text-fg',
+  brand: `bg-brand text-white hover:bg-brand/90 ${off}`,
+  secondary: `bg-surface text-fg ring-1 ring-line-strong ring-inset hover:bg-hover ${off}`,
+  // The landing page's buttons. They go with it.
+  primary: `bg-fg text-bg hover:bg-fg/85 ${landing}`,
+  outline: `border border-line bg-bg text-fg hover:bg-hover ${landing}`,
 } as const;
 
 const sizes = {
   sm: 'h-7 rounded-lg px-2.5 text-xs',
   md: 'h-8 rounded-lg px-3 text-[13px]',
   lg: 'h-9 rounded-lg px-4 text-sm',
+  xl: 'h-10 rounded-lg px-4 text-sm',
 } as const;
 
 export function button(
@@ -24,18 +30,21 @@ export function button(
 export const tool =
   'grid size-7 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-fg disabled:opacity-30';
 
-/** A floating menu: pickers, popovers. */
-export const menu = 'rounded-2xl border border-line bg-surface p-1.5 shadow-card';
-
 export const field =
-  'w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm outline-none transition placeholder:text-faint focus:border-line-strong focus:ring-2 focus:ring-line/60';
+  'h-9 w-full rounded-lg border border-line-strong bg-surface px-3 text-[13px] leading-5 text-fg placeholder:text-faint disabled:bg-chrome disabled:text-muted';
 
-/** The prompt box: a thin ringed shell around a raised inner field. */
-export const prompt = {
-  shell:
-    'flex w-full min-w-0 flex-col rounded-[21px] bg-surface p-[3px] text-left shadow-input ring-1 ring-line transition-shadow focus-within:ring-line-strong dark:bg-surface-2/65',
-  inner: 'min-w-0 rounded-[18px] bg-bg px-3 py-3 shadow-sm dark:bg-surface',
-  textarea:
-    'block max-h-60 min-h-[54px] w-full resize-none bg-transparent px-2 pt-1 pb-2 text-[15px] leading-6 outline-none placeholder:text-faint disabled:opacity-60',
-  send: 'grid size-8 shrink-0 place-items-center rounded-full bg-fg text-bg transition-colors hover:bg-fg/85 disabled:pointer-events-none disabled:opacity-30',
+/** The bordered box every card, list and code block in the app sits in. */
+export const card =
+  'overflow-hidden rounded-xl border border-line-strong bg-surface text-[13px] leading-5';
+export const panel =
+  'overflow-hidden rounded-lg border border-line bg-surface text-[13px] leading-5';
+
+/** A round-cornered send or stop button in a composer. */
+export const send =
+  'grid size-7 shrink-0 place-items-center rounded-lg bg-brand text-white transition-colors hover:bg-brand/90 disabled:pointer-events-none disabled:bg-hover disabled:text-faint';
+
+export const composer = {
+  box: 'rounded-xl border border-line-strong bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.04)] focus-within:border-faint',
+  input:
+    'no-scrollbar block w-full resize-none bg-transparent px-4 pt-3 outline-none placeholder:text-faint disabled:text-muted',
 };
