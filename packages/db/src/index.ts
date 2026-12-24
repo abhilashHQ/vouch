@@ -16,10 +16,13 @@ export {
   createTenant,
   ensureDefaultKey,
   installationIds,
+  linkInstallation,
+  listInstallations,
   listTenants,
   tenantById,
   tenantByName,
   tenantForKey,
+  unlinkInstallation,
 } from './tenants.ts';
 export {
   addTurn,

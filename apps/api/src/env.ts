@@ -13,6 +13,7 @@ const envSchema = z.object({
   REDIS_URL: z.string().min(1).default('redis://localhost:6379'),
   GITHUB_APP_ID: z.string().optional(),
   GITHUB_APP_PRIVATE_KEY_PATH: z.string().optional(),
+  GITHUB_APP_CLIENT_SECRET: z.string().optional(),
 });
 
 export const loadEnv = (env: NodeJS.ProcessEnv = process.env) => envSchema.parse(env);

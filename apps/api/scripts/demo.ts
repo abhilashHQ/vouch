@@ -15,6 +15,7 @@ import {
   ensureDefaultKey,
   findApproval,
   getSessionGlobal,
+  linkInstallation,
   recordCommitSha,
   recordPublishError,
   recordPullRequest,
@@ -744,6 +745,7 @@ async function publish({ sessionId }: PublishJobData) {
 }
 
 for (const s of SEEDS) await seed(s);
+await linkInstallation(db, T, { id: 1, login: 'acme' });
 
 let drafts = 0;
 const repos = [
@@ -771,9 +773,23 @@ const app = createApp({
     };
   },
   github: {
-    listRepos: () =>
+    canConnect: true,
+    accounts: (ids) =>
       Promise.resolve(
-        repos.map(([name, isPrivate]) => ({
+        ids.map((id) => ({
+          id,
+          login: 'acme',
+          status: 'active' as const,
+          manageUrl: `https://github.com/settings/installations/${id}`,
+        })),
+      ),
+    authorizeUrl: ({ redirectUri, state }) =>
+      Promise.resolve(`${redirectUri}?${new URLSearchParams({ code: 'demo', state }).toString()}`),
+    approvedAccounts: () =>
+      Promise.resolve({ accounts: [{ id: 1, login: 'acme' }], organizations: [] }),
+    listRepos: (ids) =>
+      Promise.resolve(
+        (ids.length ? repos : []).map(([name, isPrivate]) => ({
           owner: 'acme',
           name,
           fullName: `acme/${name}`,

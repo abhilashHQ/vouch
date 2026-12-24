@@ -1,8 +1,10 @@
 import 'server-only';
 import { cacheLife } from 'next/cache';
+import type { Linked } from './github-connect';
 import {
   ACTIVE,
   type Commit,
+  type GitHubAccount,
   type InstalledRepo,
   type Run,
   type RunEvent,
@@ -109,7 +111,21 @@ export const getSettings = () => call<{ settings: Settings }>('/settings');
 export const saveSettings = (settings: Settings) =>
   call<{ settings: Settings }>('/settings', { method: 'PUT', body: JSON.stringify(settings) });
 export const listRepos = () =>
-  call<{ repos: InstalledRepo[]; installUrl: string }>('/github/repos');
+  call<{
+    accounts: GitHubAccount[];
+    repos: InstalledRepo[];
+    installUrl: string;
+    canConnect: boolean;
+  }>('/github/repos');
+export const authorizeGitHub = (query: Record<string, string>) =>
+  call<{ url: string }>(`/github/authorize?${new URLSearchParams(query)}`);
+export const approveGitHub = (body: { code: string; redirectUri: string; codeVerifier: string }) =>
+  call<Linked & { installUrl: string }>('/github/accounts', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+export const disconnectGitHub = (id: number) =>
+  call<{ disconnected: number }>(`/github/accounts/${id}`, { method: 'DELETE' });
 export const listBranches = (owner: string, repo: string) =>
   call<{ branches: string[] }>(
     `/github/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches`,

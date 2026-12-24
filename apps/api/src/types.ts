@@ -12,7 +12,16 @@ export type AppDeps = {
   db: Db;
   enqueuePublish: (job: PublishJobData) => Promise<void>;
   createLLM?: (config: Record<string, unknown>, scope: LLMScope) => LLMProvider;
-  github?: Pick<GitHubApp, 'listRepos' | 'listBranches' | 'installUrl'>;
+  github?: Pick<
+    GitHubApp,
+    | 'accounts'
+    | 'approvedAccounts'
+    | 'authorizeUrl'
+    | 'canConnect'
+    | 'installUrl'
+    | 'listBranches'
+    | 'listRepos'
+  >;
   ready: () => Promise<Record<string, boolean>>;
   live: () => LiveReader;
   liveBlockMs?: number;

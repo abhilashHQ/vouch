@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, ne } from 'drizzle-orm';
 import { apiKeys, DEFAULT_TENANT_ID, tenantInstallations, tenants, tenantSched } from './schema.ts';
 import type { Db, Tenant } from './types.ts';
 
@@ -64,6 +64,55 @@ export async function tenantForKey(db: Db, key: string): Promise<Tenant | undefi
 
 export async function bindInstallation(db: Db, tenantId: string, installationId: number) {
   await db.insert(tenantInstallations).values({ tenantId, installationId });
+}
+
+/** Links an installation whose owner approved it. False when another tenant already holds it. */
+export async function linkInstallation(
+  db: Db,
+  tenantId: string,
+  { id, login }: { id: number; login: string },
+): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const linked = await tx
+      .insert(tenantInstallations)
+      .values({ tenantId, installationId: id, accountLogin: login })
+      .onConflictDoUpdate({
+        target: tenantInstallations.installationId,
+        set: { accountLogin: login },
+        setWhere: eq(tenantInstallations.tenantId, tenantId),
+      })
+      .returning();
+    if (!linked.length) return false;
+    // An account holds one installation of the App, so an older link to it is a dead one.
+    await tx
+      .delete(tenantInstallations)
+      .where(
+        and(
+          eq(tenantInstallations.tenantId, tenantId),
+          eq(tenantInstallations.accountLogin, login),
+          ne(tenantInstallations.installationId, id),
+        ),
+      );
+    return true;
+  });
+}
+
+export async function unlinkInstallation(db: Db, tenantId: string, id: number): Promise<boolean> {
+  const gone = await db
+    .delete(tenantInstallations)
+    .where(
+      and(eq(tenantInstallations.tenantId, tenantId), eq(tenantInstallations.installationId, id)),
+    )
+    .returning();
+  return gone.length > 0;
+}
+
+export function listInstallations(db: Db, tenantId: string) {
+  return db
+    .select({ id: tenantInstallations.installationId, login: tenantInstallations.accountLogin })
+    .from(tenantInstallations)
+    .where(eq(tenantInstallations.tenantId, tenantId))
+    .orderBy(tenantInstallations.accountLogin, tenantInstallations.installationId);
 }
 
 export async function installationIds(db: Db, tenantId: string): Promise<number[]> {

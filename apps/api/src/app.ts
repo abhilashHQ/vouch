@@ -9,6 +9,8 @@ import {
   getApproval,
   getRunForTenant,
   installationIds,
+  linkInstallation,
+  listInstallations,
   tenantForKey,
   commitRefusal,
   createCommit,
@@ -17,6 +19,7 @@ import {
   pullRequestRefusal,
   saveSettings,
   setPublishState,
+  unlinkInstallation,
   listRunEvents,
   listRunsForTenant,
   listSessions,
@@ -30,6 +33,9 @@ import {
   decisionBody,
   createSessionBody,
   definedOnly,
+  githubApprovalBody,
+  githubAuthorizeQuery,
+  installationParam,
   listEventsQuery,
   listRunsQuery,
   listSessionsQuery,
@@ -259,14 +265,69 @@ export function createApp(deps: AppDeps): Express {
     const gh = github(res);
     if (!gh) return;
     try {
-      const [repos, installUrl] = await Promise.all([
-        gh.listRepos(await installationIds(deps.db, req.tenant.id)),
+      const links = await listInstallations(deps.db, req.tenant.id);
+      const [found, installUrl] = await Promise.all([
+        gh.accounts(links.map((l) => l.id)),
         gh.installUrl(),
       ]);
-      res.json({ repos, installUrl });
+      const accounts = found.map((a, i) => ({ ...a, login: a.login ?? links[i]!.login }));
+      const active = accounts.filter((a) => a.status === 'active').map((a) => a.id);
+      const repos = await gh.listRepos(active);
+      res.json({ accounts, repos, installUrl, canConnect: gh.canConnect });
     } catch (err) {
       githubFailed(res, err);
     }
+  });
+
+  const connector = (res: express.Response) => {
+    const gh = github(res);
+    if (!gh || gh.canConnect) return gh;
+    res.status(501).json({
+      error: 'github_connect_not_configured',
+      message: 'set GITHUB_APP_CLIENT_SECRET for the api to connect GitHub accounts',
+    });
+    return null;
+  };
+
+  app.get('/github/authorize', async (req, res) => {
+    const request = definedOnly(githubAuthorizeQuery.parse(req.query));
+    const gh = connector(res);
+    if (!gh) return;
+    try {
+      res.json({ url: await gh.authorizeUrl(request) });
+    } catch (err) {
+      githubFailed(res, err);
+    }
+  });
+
+  app.post('/github/accounts', async (req, res) => {
+    const approval = githubApprovalBody.parse(req.body);
+    const gh = connector(res);
+    if (!gh) return;
+    try {
+      const [{ accounts, organizations }, installUrl] = await Promise.all([
+        gh.approvedAccounts(approval),
+        gh.installUrl(),
+      ]);
+      const connected: string[] = [];
+      const taken: string[] = [];
+      for (const account of accounts) {
+        const linked = await linkInstallation(deps.db, req.tenant.id, account);
+        (linked ? connected : taken).push(account.login);
+      }
+      res.json({ connected, taken, organizations, installUrl });
+    } catch (err) {
+      githubFailed(res, err);
+    }
+  });
+
+  app.delete('/github/accounts/:id', async (req, res) => {
+    const { id } = installationParam.parse(req.params);
+    if (!(await unlinkInstallation(deps.db, req.tenant.id, id))) {
+      res.status(404).json({ error: 'not_found' });
+      return;
+    }
+    res.json({ disconnected: id });
   });
 
   app.get('/github/repos/:owner/:repo/branches', async (req, res) => {

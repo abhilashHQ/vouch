@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-27
+- Extended by [0020](0020-connecting-github-accounts.md): accounts are connected from Settings
 
 ## Context
 

@@ -7,6 +7,7 @@ import {
   createCommit,
   createSession,
   decideApproval,
+  disconnectGitHub,
   draftCommit,
   listBranches,
   publishSession,
@@ -15,6 +16,7 @@ import {
   type ApiError,
 } from '@/lib/api';
 import { APP_NAME } from '@/lib/brand';
+import { settingsUrl, startApproval } from '@/lib/github-flow';
 import { requireSession } from '@/lib/session';
 import { PROVIDERS, type FormState, type RunMode, type Settings } from '@/lib/types';
 
@@ -76,6 +78,18 @@ export async function decideApprovalAction(
   await requireSession();
   const res = await decideApproval(id, decision);
   return res.ok ? {} : { error: describe(res.status, res.body) };
+}
+
+export async function connectGitHubAction(another: boolean): Promise<void> {
+  await requireSession();
+  redirect(await startApproval({ installed: false, pickAccount: another }));
+}
+
+export async function disconnectGitHubAction(id: number): Promise<void> {
+  await requireSession();
+  const res = await disconnectGitHub(id);
+  // Already gone, say from another tab, is the state they asked for.
+  redirect(settingsUrl(res.ok || res.status === 404 ? 'disconnected' : 'failed'));
 }
 
 export async function branchesAction(

@@ -10,10 +10,11 @@ import {
   ScanSearch,
   type LucideIcon,
 } from 'lucide-react';
+import Link from 'next/link';
 import { Suspense, use, useActionState, useEffect, useRef, useState } from 'react';
 import { branchesAction, createSessionAction } from '@/app/actions';
 import { ago } from '@/lib/format';
-import type { FormState, InstalledRepo, RunMode, Settings } from '@/lib/types';
+import type { FormState, GitHubAccount, InstalledRepo, RunMode, Settings } from '@/lib/types';
 import { composer, send } from '@/lib/ui';
 import { BrandLogo } from './brand-logo';
 import { DEFAULT_MODE, ModePicker, useRememberedMode } from './mode-picker';
@@ -21,7 +22,8 @@ import { grow } from './composer';
 import { ModelLink } from './model-link';
 import { Picker } from './picker';
 
-export type RepoList = { repos: InstalledRepo[]; installUrl: string } | { error: string };
+export type RepoList =
+  { accounts: GitHubAccount[]; repos: InstalledRepo[]; installUrl: string } | { error: string };
 
 const SUGGESTIONS: { Icon: LucideIcon; title: string; prompt: string }[] = [
   { Icon: MapIcon, title: 'Map the codebase', prompt: 'Explain how this codebase is structured' },
@@ -127,6 +129,10 @@ function RepoField({
       footer={
         'error' in data ? (
           <span className="text-bad">{data.error}</span>
+        ) : data.accounts.length === 0 ? (
+          <Link href="/settings" className="text-muted hover:text-fg">
+            Connect GitHub to see your repos
+          </Link>
         ) : (
           <a
             href={data.installUrl}

@@ -49,6 +49,24 @@ export const repoParams = z.object({
   repo: z.string().regex(/^[A-Za-z0-9_.-]+$/),
 });
 
+const redirectUri = z.url({ protocol: /^https?$/ }).max(2000);
+const urlSafe = z.string().regex(/^[\w.~-]{43,128}$/);
+
+export const githubAuthorizeQuery = z.object({
+  state: urlSafe,
+  redirectUri,
+  codeChallenge: urlSafe,
+  pickAccount: z.stringbool().optional(),
+});
+
+export const githubApprovalBody = z.strictObject({
+  code: z.string().min(1).max(200),
+  redirectUri,
+  codeVerifier: urlSafe,
+});
+
+export const installationParam = z.object({ id: z.coerce.number().int().positive() });
+
 export const createSessionBody = z.strictObject({
   ...repoFields,
   repoUrl: repoUrl.optional(),
