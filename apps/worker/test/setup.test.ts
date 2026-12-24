@@ -183,6 +183,26 @@ describe('runSetup', () => {
     expect(calls).toBe(2);
   });
 
+  it('wipes a stalled install and tries once more', async () => {
+    let calls = 0;
+    const { sandbox, commands } = fakeSandbox([
+      (c) =>
+        c.includes('npm ci') && calls++ === 0 ? { exitCode: 124, timedOut: true } : undefined,
+    ]);
+    await runSetup(sandbox, '/w', npm);
+    const wipe = commands.findIndex((c) => c.includes('-name node_modules'));
+    expect(commands.map((c) => c.includes('npm ci')).slice(0, 3)).toEqual([true, false, true]);
+    expect(wipe).toBe(1);
+  });
+
+  it('gives up when the second try stalls too', async () => {
+    const { sandbox, commands } = fakeSandbox([
+      (c) => (c.includes('npm ci') ? { exitCode: 124, timedOut: true } : undefined),
+    ]);
+    await expect(runSetup(sandbox, '/w', npm)).rejects.toThrow(/timed out after 300s/);
+    expect(commands.filter((c) => c.includes('npm ci'))).toHaveLength(2);
+  });
+
   it("doesn't retry a failure that isn't the network", async () => {
     let calls = 0;
     const { sandbox } = fakeSandbox([
