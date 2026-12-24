@@ -1,6 +1,7 @@
 import type { AgentEvent } from '@vouch/agent';
 import { describe, expect, it } from 'vitest';
-import { codexEvents, codexPrompt, shellCommand } from '../src/codex.ts';
+import { codexEvents, codexPrompt, shellCommand, watchEdits } from '../src/codex.ts';
+import type { Sandbox } from '@vouch/sandbox';
 
 const feed = (lines: object[]) => {
   const events: AgentEvent[] = [];
@@ -81,9 +82,73 @@ describe('shellCommand', () => {
     expect(shellCommand("/bin/bash -lc 'line one\nline two'")).toBe('line one\nline two');
   });
 
+  it('unwraps a command that mixes quote styles', () => {
+    expect(shellCommand(String.raw`/bin/bash -lc "git grep -in 'failure' src | head -5"`)).toBe(
+      "git grep -in 'failure' src | head -5",
+    );
+    expect(
+      shellCommand(
+        String.raw`/bin/bash -lc "sed -n '1,78p' "'$(find src -name a.ts); echo "done"'`,
+      ),
+    ).toBe(`sed -n '1,78p' $(find src -name a.ts); echo "done"`);
+    expect(shellCommand(String.raw`/bin/bash -lc "echo \"\$HOME\" \\n"`)).toBe(
+      String.raw`echo "$HOME" \n`,
+    );
+    expect(shellCommand('/bin/bash -lc ls')).toBe('ls');
+  });
+
+  it('leaves a line with more than the wrapped command alone', () => {
+    const line = "/bin/bash -lc 'x' && rm y";
+    expect(shellCommand(line)).toBe(line);
+  });
+
   it('leaves anything else alone', () => {
     expect(shellCommand('npm test')).toBe('npm test');
     expect(shellCommand("bash -c 'x' && y")).toBe("bash -c 'x' && y");
+  });
+});
+
+describe('watchEdits', () => {
+  const boxWith = (...reads: string[][]) => {
+    let n = 0;
+    return {
+      exec: () =>
+        Promise.resolve({
+          exitCode: 0,
+          truncated: false,
+          stdout: (reads[Math.min(n++, reads.length - 1)] ?? []).map((r) => `${r}\0`).join(''),
+        }),
+    } as unknown as Sandbox;
+  };
+  const watch = async (...reads: string[][]) => {
+    const seen: string[] = [];
+    const edits = await watchEdits(boxWith(...reads), '/r', (path, kind) =>
+      seen.push(`${kind} ${path}`),
+    );
+    return { seen, edits };
+  };
+
+  it('reports files that changed since the turn began, each once', async () => {
+    const { seen, edits } = await watch(
+      ['M aaa old.ts', 'M bbb kept.ts'],
+      ['M ccc old.ts', 'M bbb kept.ts', 'A ddd new file.ts', 'D - gone.ts'],
+    );
+    edits.check();
+    await edits.finish();
+    expect(seen).toEqual(['update old.ts', 'add new file.ts', 'delete gone.ts']);
+  });
+
+  it('skips a file Codex already reported', async () => {
+    const { seen, edits } = await watch([], ['M aaa a.ts', 'M bbb b.ts']);
+    edits.seen('a.ts');
+    await edits.finish();
+    expect(seen).toEqual(['update b.ts']);
+  });
+
+  it('stays quiet when the repo cannot be read', async () => {
+    const box = { exec: () => Promise.reject(new Error('gone')) } as unknown as Sandbox;
+    const edits = await watchEdits(box, '/r', () => expect.unreachable());
+    await edits.finish();
   });
 });
 
