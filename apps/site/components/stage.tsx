@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { DEMO } from '@/lib/demo';
 import { useScene } from '@/lib/use-scene';
 import { Mark } from './mark';
 import { SteelPlate } from './steel-plate';
@@ -91,7 +92,7 @@ export function Stage() {
         <div className="ruler" aria-hidden />
       </div>
       <div className="shot">
-        <iframe ref={demo} src="/demo/index.html" title="A demo of the Tarebox app" />
+        <iframe ref={demo} srcDoc={DEMO} title="A demo of the Tarebox app" />
       </div>
     </div>
   );

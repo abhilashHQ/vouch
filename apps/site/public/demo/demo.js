@@ -561,7 +561,7 @@ ${worklog('Worked for 32s, 5 steps', READS + step('file-code', 'Read', 'src/rout
     tell();
   }
   function tell() {
-    if (parent !== window) parent.postMessage({ tarebox: S.state }, location.origin);
+    if (parent !== window) parent.postMessage({ tarebox: S.state }, window.origin);
   }
   function to(state) {
     S.state = state;
