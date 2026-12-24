@@ -6,8 +6,8 @@ import type {
   StopReason,
   TextEvent,
   Usage,
-} from '@vouch/llm';
-import type { Sandbox } from '@vouch/sandbox';
+} from '@tarebox/llm';
+import type { Sandbox } from '@tarebox/sandbox';
 import type { z } from 'zod';
 import type { TOOLS } from './tools/definitions.ts';
 

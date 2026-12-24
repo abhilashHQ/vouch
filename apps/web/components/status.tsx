@@ -1,14 +1,14 @@
 import type { RunStatus } from '@/lib/types';
 
 export const STATUS: Record<RunStatus | 'none', { dot: string; label: string }> = {
-  queued: { dot: 'bg-off', label: 'Queued' },
-  running: { dot: 'bg-info animate-pulse', label: 'Working' },
-  waiting: { dot: 'bg-warn animate-pulse', label: 'Waiting for you' },
+  queued: { dot: 'bg-faint', label: 'Queued' },
+  running: { dot: 'bg-brand-line animate-pulse', label: 'Working' },
+  waiting: { dot: 'bg-wait animate-pulse', label: 'Waiting for you' },
   succeeded: { dot: 'bg-ok', label: 'Done' },
-  failed: { dot: 'bg-warn', label: 'Needs you' },
+  failed: { dot: 'bg-wait', label: 'Needs you' },
   error: { dot: 'bg-bad', label: 'Errored' },
-  cancelled: { dot: 'bg-off', label: 'Cancelled' },
-  none: { dot: 'bg-off', label: 'Idle' },
+  cancelled: { dot: 'bg-faint', label: 'Cancelled' },
+  none: { dot: 'bg-faint', label: 'Idle' },
 };
 
 export function StatusDot({

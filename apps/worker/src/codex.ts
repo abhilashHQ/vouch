@@ -1,9 +1,9 @@
 import { Writable } from 'node:stream';
 import { randomUUID } from 'node:crypto';
 import { readFile, rename, writeFile } from 'node:fs/promises';
-import type { AgentEvent, AgentMode, AgentStatus } from '@vouch/agent';
-import { emptyUsage, type Usage } from '@vouch/llm';
-import type { Sandbox } from '@vouch/sandbox';
+import type { AgentEvent, AgentMode, AgentStatus } from '@tarebox/agent';
+import { emptyUsage, type Usage } from '@tarebox/llm';
+import type { Sandbox } from '@tarebox/sandbox';
 
 export const CODEX_TIMEOUT_MS = 30 * 60_000;
 const OUTPUT_CHARS = 2000;
@@ -116,7 +116,7 @@ export function shellCommand(command: string): string {
   return out || command;
 }
 
-/** Turns `codex exec --json` lines into vouch's agent events. */
+/** Turns `codex exec --json` lines into Tarebox's agent events. */
 export function codexEvents(onEvent: (event: AgentEvent) => void, root = '') {
   const relative = (path: string | undefined) =>
     root && path?.startsWith(`${root}/`) ? path.slice(root.length + 1) : path;

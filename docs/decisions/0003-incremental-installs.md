@@ -7,7 +7,7 @@
 
 With dependency images ([0001](0001-dependency-images.md)) and kept session sandboxes
 ([0002](0002-session-sandboxes-and-clean-verification.md)), a turn only installs when no image
-exists for its exact dependency files: the first time vouch sees a repo, or when a lockfile
+exists for its exact dependency files: the first time Tarebox sees a repo, or when a lockfile
 changes, upstream or because the agent added a dependency.
 
 That install was always a full one. On a repo with 494 packages, `npm ci` took about 275 s on a
@@ -33,7 +33,7 @@ And a single dropped connection (`ECONNRESET`) failed the whole install.
 1. **Key on the dependency files after the diff.** The worker copies only the dependency files
    to a temporary folder, applies the dependency parts of the previous diff there
    (`git apply --include=package.json --include=*/package.json ...`), and computes the install
-   command and the cache key (`pullo-install-v2`) from the result. After a dependency change only
+   command and the cache key (`tarebox-install-v2`) from the result. After a dependency change only
    the next turn installs; later turns hit its image.
 2. **Install incrementally from the nearest image.** Every dependency image is labelled with the
    repo (a hash of its URL), the base image id, the package manager and a depth. On a cache miss,
@@ -49,13 +49,13 @@ And a single dropped connection (`ECONNRESET`) failed the whole install.
 5. **Retry the network.** npm gets `fetch-retries=5`, and an install that fails with a network
    error (`ECONNRESET`, `ETIMEDOUT`, `EAI_AGAIN`, ...) is retried once.
 
-npm only, for now. pnpm, Yarn and Bun keep installing fresh until each is measured: vouch deletes
+npm only, for now. pnpm, Yarn and Bun keep installing fresh until each is measured: Tarebox deletes
 the pnpm store after an install to save space, and pnpm's incremental install may want it back.
 
-This is vouch's version of what Codex calls a maintenance script ("useful when the setup script
+This is Tarebox's version of what Codex calls a maintenance script ("useful when the setup script
 ran on an older commit and dependencies need to be updated") and Claude Code on the web does
 with a SessionStart hook that installs based on dependency-file hashes; the difference is that
-vouch picks the base and the command itself.
+Tarebox picks the base and the command itself.
 
 Measured on the same repo, starting from its dependency image:
 
@@ -99,7 +99,7 @@ stays on the roadmap, with the agent limited to reading while the network is on.
   manager; the depth limit forces a fresh install every few changes; and clean verification
   runs on the resulting image.
 - Images built before the labels existed are never used as a base. The key change to
-  `pullo-install-v2` also made every older image miss once.
+  `tarebox-install-v2` also made every older image miss once.
 - A tar restored without its image (a failed build, a worker restart) is rebuilt as depth 0, so
   the depth limit can be reset in that rare case.
 - The fallback can take two installs' worth of time (each with its own 5 minute timeout) when the

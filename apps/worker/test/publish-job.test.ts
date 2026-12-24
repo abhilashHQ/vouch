@@ -1,7 +1,7 @@
-import { DEFAULT_TENANT_ID, completeRun, createSession, getSession, recordPush } from '@vouch/db';
-import { claimRun, reset, testDb, type TestDb } from '@vouch/db/testing';
-import type { NewPullRequest } from '@vouch/github';
-import { createMockProvider } from '@vouch/llm';
+import { DEFAULT_TENANT_ID, completeRun, createSession, getSession, recordPush } from '@tarebox/db';
+import { claimRun, reset, testDb, type TestDb } from '@tarebox/db/testing';
+import type { NewPullRequest } from '@tarebox/github';
+import { createMockProvider } from '@tarebox/llm';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { handlePublish, type GitHub } from '../src/publish-job.ts';
 
@@ -73,11 +73,11 @@ describe('handlePublish', () => {
     ]);
 
     await handlePublish(
-      { db, github, createLLM: () => llm, publish: pushes('vouch/fix-the-cache-1') },
+      { db, github, createLLM: () => llm, publish: pushes('tarebox/fix-the-cache-1') },
       { sessionId: session.id, turn: 1, openPullRequest: true },
     );
 
-    const branch = `vouch/refresh-lru-recency-on-get-${session.id.slice(0, 8)}`;
+    const branch = `tarebox/refresh-lru-recency-on-get-${session.id.slice(0, 8)}`;
     expect(asked.at(-1)).toBe(branch);
     expect(opened).toEqual([
       expect.objectContaining({ head: branch, base: 'main', title: 'Refresh LRU recency on get' }),
@@ -95,7 +95,7 @@ describe('handlePublish', () => {
     const { session } = await chat();
     const { github, opened } = fakeGitHub(5);
     await handlePublish(
-      { db, github, publish: pushes('vouch/x-1') },
+      { db, github, publish: pushes('tarebox/x-1') },
       { sessionId: session.id, turn: 1, openPullRequest: true },
     );
     expect(opened).toEqual([]);

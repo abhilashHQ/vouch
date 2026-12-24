@@ -7,14 +7,14 @@ import './globals.css';
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
 
-const SITE_URL = process.env.SITE_URL ?? 'https://vouch.example.com';
+const SITE_URL = process.env.SITE_URL ?? 'https://tarebox.example.com';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description:
-    'a coding agent that works in its own sealed sandbox, reruns your tests with only its diff applied, and opens the pull request once they pass.',
-  openGraph: { type: 'website', siteName: 'vouch', url: '/' },
+    'A software engineer that works in its own sandbox, reruns your tests with only its diff applied, and opens the pull request once they pass.',
+  openGraph: { type: 'website', siteName: APP_NAME, url: '/' },
   twitter: { card: 'summary_large_image' },
 };
 

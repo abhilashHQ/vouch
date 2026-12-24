@@ -1,4 +1,4 @@
-import { RUNS_CHANNEL } from '@vouch/db';
+import { RUNS_CHANNEL } from '@tarebox/db';
 import pg from 'pg';
 
 type ListenOptions = {

@@ -3,8 +3,8 @@ import { appendFile, mkdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { createProvider, LLMError, loadLLMConfig, withRetry, type Message } from '@vouch/llm';
-import { createSandbox, type Sandbox } from '@vouch/sandbox';
+import { createProvider, LLMError, loadLLMConfig, withRetry, type Message } from '@tarebox/llm';
+import { createSandbox, type Sandbox } from '@tarebox/sandbox';
 import { createToolContext, runAgent, type AgentMode } from '../src/index.ts';
 import { cases, type EvalCase, type Fixture } from './cases.ts';
 import { costUsd } from './pricing.ts';
@@ -30,8 +30,8 @@ const fixtures: Record<Fixture, string> = {
 };
 const resultsDir = fileURLToPath(new URL('./results', import.meta.url));
 const root = '/workspace/repo';
-const image = process.env.SANDBOX_IMAGE ?? 'vouch-sandbox:dev';
-const identity = ['-c', 'user.name=vouch', '-c', 'user.email=vouch@local'];
+const image = process.env.SANDBOX_IMAGE ?? 'tarebox-sandbox:dev';
+const identity = ['-c', 'user.name=tarebox', '-c', 'user.email=tarebox@local'];
 
 const config = loadLLMConfig({
   ...process.env,
@@ -219,7 +219,7 @@ if (values.resume) {
 }
 
 console.log(
-  `vouch eval | ${llm.provider}/${llm.model} | ${mode} mode | ${selected.length} cases x ${values.repeat} | ${file}` +
+  `tarebox eval | ${llm.provider}/${llm.model} | ${mode} mode | ${selected.length} cases x ${values.repeat} | ${file}` +
     (done.size ? ` | resuming, ${done.size} done` : '') +
     '\n',
 );
@@ -250,4 +250,4 @@ for (let round = 1; round <= Number(values.repeat) && !stopped; round++) {
     }
   }
 }
-console.log(`\nresults in ${file}; summarize with: pnpm --filter @vouch/agent eval:report`);
+console.log(`\nresults in ${file}; summarize with: pnpm --filter @tarebox/agent eval:report`);

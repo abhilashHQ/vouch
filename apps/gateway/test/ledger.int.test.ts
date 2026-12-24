@@ -1,9 +1,9 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createDb, createTenant, MIGRATIONS_DIR, type Db } from '@vouch/db';
-import { parseLanes, parsePriceTable } from '@vouch/gateway-core';
-import { createGatewayProvider, LLMError } from '@vouch/llm';
-import prices from '@vouch/llm/prices.json' with { type: 'json' };
+import { createDb, createTenant, MIGRATIONS_DIR, type Db } from '@tarebox/db';
+import { parseLanes, parsePriceTable } from '@tarebox/gateway-core';
+import { createGatewayProvider, LLMError } from '@tarebox/llm';
+import prices from '@tarebox/llm/prices.json' with { type: 'json' };
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
@@ -15,8 +15,9 @@ import { providerUpstreams } from '../src/upstreams.ts';
 
 // The whole path: gateway client -> HTTP -> gateway -> Postgres ledger -> a fake OpenAI-compatible
 // upstream over HTTP (the real gemini provider from packages/llm talks to it).
-const ADMIN = process.env.VOUCH_TEST_PG_URL ?? 'postgresql://vouch:vouch@localhost:5433/vouch';
-const NAME = 'vouch_gateway_ledger';
+const ADMIN =
+  process.env.TAREBOX_TEST_PG_URL ?? 'postgresql://tarebox:tarebox@localhost:5433/tarebox';
+const NAME = 'tarebox_gateway_ledger';
 const url = Object.assign(new URL(ADMIN), { pathname: `/${NAME}` }).href;
 const TOKEN = 'test-token-123';
 const MODEL = 'gemini-3.1-flash-lite';

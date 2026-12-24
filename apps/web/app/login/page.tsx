@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'Sign in' };
 
 export default function LoginPage() {
   return (
-    <main className="app relative grid flex-1 place-items-center overflow-y-auto bg-chrome px-4">
+    <main className="relative grid flex-1 place-items-center overflow-y-auto bg-chrome px-4">
       <SteelPlate />
       <ThemeToggle className="absolute top-4 right-4 bg-surface" />
       <div className="relative mt-32 w-full max-w-[352px] rounded-2xl border border-line-strong bg-surface p-8 shadow-[0_28px_56px_-12px_rgb(0_0_0/0.4)]">

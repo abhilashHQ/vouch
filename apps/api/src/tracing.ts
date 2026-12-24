@@ -6,7 +6,7 @@ import {
   trace,
   tracer,
   type Carrier,
-} from '@vouch/telemetry';
+} from '@tarebox/telemetry';
 import type { RequestHandler } from 'express';
 
 const UNTRACED = new Set(['/healthz', '/readyz']);

@@ -27,7 +27,7 @@ function start(...clients: FakeClient[]) {
     Client.mockImplementationOnce(function () {
       return client;
     });
-  const url = 'postgres://direct/vouch';
+  const url = 'postgres://direct/tarebox';
   const onWake = vi.fn();
   const log = vi.fn();
   const stop = listenForRuns({ url, onWake, log });
@@ -41,10 +41,10 @@ describe('listenForRuns', () => {
     expect(Client).toHaveBeenCalledWith(expect.objectContaining({ connectionString: url }));
     expect(onWake).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(0);
-    expect(client.query).toHaveBeenCalledWith('LISTEN pullo_runs');
+    expect(client.query).toHaveBeenCalledWith('LISTEN tarebox_runs');
     expect(client.query).toHaveBeenCalledBefore(onWake);
-    client.emit('notification', { channel: 'pullo_runs' });
-    client.emit('notification', { channel: 'pullo_runs' });
+    client.emit('notification', { channel: 'tarebox_runs' });
+    client.emit('notification', { channel: 'tarebox_runs' });
     expect(onWake).toHaveBeenCalledTimes(3);
     await stop();
     expect(client.end).toHaveBeenCalledOnce();
@@ -70,7 +70,7 @@ describe('listenForRuns', () => {
     expect(Client).toHaveBeenCalledTimes(3);
     expect(onWake).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(1);
-    expect(fourth.query).toHaveBeenCalledWith('LISTEN pullo_runs');
+    expect(fourth.query).toHaveBeenCalledWith('LISTEN tarebox_runs');
     expect(onWake).toHaveBeenCalledTimes(2);
     await stop();
   });

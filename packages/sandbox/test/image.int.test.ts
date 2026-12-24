@@ -10,13 +10,13 @@ import { packDir } from '../src/files.ts';
 import { buildImage, hasImage, listImages, removeImage } from '../src/image.ts';
 
 const docker = new Docker();
-const image = process.env.SANDBOX_IMAGE ?? 'vouch-sandbox:dev';
-const repo = 'vouch-deps-test';
+const image = process.env.SANDBOX_IMAGE ?? 'tarebox-sandbox:dev';
+const repo = 'tarebox-deps-test';
 let dir: string;
 let tar: string;
 
 beforeAll(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'vouch-image-'));
+  dir = await mkdtemp(join(tmpdir(), 'tarebox-image-'));
   const src = join(dir, 'src');
   await mkdir(join(src, 'node_modules/left-pad'), { recursive: true });
   await writeFile(join(src, 'node_modules/left-pad/index.js'), 'module.exports = 1;\n');
@@ -43,13 +43,13 @@ describe('buildImage', () => {
         tag: 'ok',
         tar,
         dest: '/workspace/repo',
-        labels: { 'pullo.deps': 'k1' },
+        labels: { 'tarebox.deps': 'k1' },
       },
       docker,
     );
     const info = await docker.getImage(`${repo}:ok`).inspect();
     expect(info.Id).toBe(id);
-    expect(info.Config.Labels?.['pullo.deps']).toBe('k1');
+    expect(info.Config.Labels?.['tarebox.deps']).toBe('k1');
     expect(info.Config.User).toBe('1000:1000');
 
     const sandbox = await createSandbox({ image: `${repo}:ok` }, docker);
@@ -83,7 +83,7 @@ describe('buildImage', () => {
           tag: 'bad',
           tar: bad,
           dest: '/workspace/repo',
-          labels: { 'pullo.deps': 'bad' },
+          labels: { 'tarebox.deps': 'bad' },
         },
         docker,
       ),
@@ -91,7 +91,10 @@ describe('buildImage', () => {
     await expect(docker.getImage(`${repo}:bad`).inspect()).rejects.toMatchObject({
       statusCode: 404,
     });
-    const left = await docker.listContainers({ all: true, filters: { label: ['pullo.deps=bad'] } });
+    const left = await docker.listContainers({
+      all: true,
+      filters: { label: ['tarebox.deps=bad'] },
+    });
     expect(left).toHaveLength(0);
   });
 
@@ -103,15 +106,15 @@ describe('buildImage', () => {
         tag: 'use',
         tar,
         dest: '/workspace/repo',
-        labels: { 'pullo.deps': 'k2' },
+        labels: { 'tarebox.deps': 'k2' },
       },
       docker,
     );
     expect(await hasImage(`${repo}:use`, docker)).toBe(true);
-    expect((await listImages('pullo.deps=k2', docker)).map((i) => i.tags)).toEqual([
+    expect((await listImages('tarebox.deps=k2', docker)).map((i) => i.tags)).toEqual([
       [`${repo}:use`],
     ]);
-    const [listed] = await listImages('pullo.deps=k2', docker);
+    const [listed] = await listImages('tarebox.deps=k2', docker);
     expect(Date.now() - listed!.createdAt).toBeLessThan(10 * 60_000);
 
     const sandbox = await createSandbox({ image: `${repo}:use` }, docker);

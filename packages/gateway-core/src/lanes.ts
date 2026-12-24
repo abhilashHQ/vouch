@@ -1,4 +1,4 @@
-import type { ProviderName } from '@vouch/llm';
+import type { ProviderName } from '@tarebox/llm';
 import { z } from 'zod';
 
 const PROVIDERS = [

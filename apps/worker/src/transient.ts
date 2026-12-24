@@ -1,4 +1,4 @@
-import { LLMError } from '@vouch/llm';
+import { LLMError } from '@tarebox/llm';
 
 const TRANSIENT_CODES = new Set([
   'ECONNRESET',

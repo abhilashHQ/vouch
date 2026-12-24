@@ -1,17 +1,17 @@
-# vouch
+# Tarebox
 
-vouch is a cloud coding agent. It works on your GitHub repo in a sealed gVisor sandbox, asks
+Tarebox is a cloud coding agent. It works on your GitHub repo in a sealed gVisor sandbox, asks
 before it acts if you want it to, reruns the repo's own tests on a clean copy with only its diff
 applied, and opens the pull request only when you hit Create PR.
 
 **Live site:** [vouch-coding-agent.vercel.app](https://vouch-coding-agent.vercel.app) ·
 **Decisions:** [docs/decisions](docs/decisions/README.md)
 
-![vouch landing page: point it at a repo, get a PR it'll vouch for](docs/media/landing-hero.webp)
+![Tarebox landing page: point it at a repo, get a PR it'll Tarebox for](docs/media/landing-hero.webp)
 
-[![vouch picking a repo and branch, fixing a failing test, rerunning it in a clean box and opening the pull request](docs/media/vouch-demo.gif)](docs/media/vouch-demo.mp4)
+[![Tarebox picking a repo and branch, fixing a failing test, rerunning it in a clean box and opening the pull request](docs/media/tarebox-demo.gif)](docs/media/tarebox-demo.mp4)
 
-One take, sped up while the agent works: [full-quality MP4](docs/media/vouch-demo.mp4).
+One take, sped up while the agent works: [full-quality MP4](docs/media/tarebox-demo.mp4).
 
 ![a finished turn with the clean-box test rerun and the diff in the Changes panel](docs/media/app-chat-changes.webp)
 
@@ -25,7 +25,7 @@ One take, sped up while the agent works: [full-quality MP4](docs/media/vouch-dem
   you holds no worker slot.
 - **Tests have the final say.** The worker reruns the test command itself in a fresh sandbox with
   only the agent's diff applied. Nothing can be committed or published while that fails.
-- **You open the PR.** You commit when the work looks right (vouch drafts the message, you edit
+- **You open the PR.** You commit when the work looks right (Tarebox drafts the message, you edit
   it), then hit Create PR. A GitHub App pushes the branch with short-lived, repo-scoped tokens that
   never enter the sandbox.
 - **Any provider.** Anthropic, OpenAI, Gemini or OpenRouter, picked per chat, through an LLM
@@ -51,7 +51,7 @@ A turn, end to end ([`docs/architecture.md`](docs/architecture.md) has the long 
    edits and rewritten tests ([0009](docs/decisions/0009-diff-checks.md)). Then the tests rerun in a
    fresh box with only that diff applied.
 6. **Publish.** On Create PR, a separate job pushes one commit per saved commit to a
-   `vouch/<title>-<id>` branch and opens the PR
+   `tarebox/<title>-<id>` branch and opens the PR
    ([0006](docs/decisions/0006-user-commits-with-generated-messages.md)).
 
 **The sandbox boundary.** Untrusted code (install scripts, agent commands, tests) only runs in the
@@ -195,24 +195,24 @@ In `.env`, set:
   startup.
 
 ```bash
-# optional local Postgres: postgresql://vouch:vouch@localhost:5433/vouch
-docker run -d --name bench-pg -p 5433:5432 -e POSTGRES_USER=vouch \
-  -e POSTGRES_PASSWORD=vouch -e POSTGRES_DB=vouch postgres:17-alpine
+# optional local Postgres: postgresql://tarebox:tarebox@localhost:5433/tarebox
+docker run -d --name bench-pg -p 5433:5432 -e POSTGRES_USER=tarebox \
+  -e POSTGRES_PASSWORD=tarebox -e POSTGRES_DB=tarebox postgres:17-alpine
 
 corepack pnpm infra:up                                       # redis
 corepack pnpm db:migrate                                     # apply migrations
-corepack pnpm sandbox:build && corepack pnpm sandbox:smoke   # build and check vouch-sandbox:dev
+corepack pnpm sandbox:build && corepack pnpm sandbox:smoke   # build and check tarebox-sandbox:dev
 ```
 
 The web app reads its own env file. Copy `apps/web/.env.example` to `apps/web/.env.local`, fill in
-`VOUCH_PASSWORD_HASH` (from `corepack pnpm --filter @vouch/web auth:hash`) and `SESSION_SECRET`,
+`TAREBOX_PASSWORD_HASH` (from `corepack pnpm --filter @tarebox/web auth:hash`) and `SESSION_SECRET`,
 and add the same `DEFAULT_TENANT_API_KEY`. Then run the services and open http://localhost:3000:
 
 ```bash
-corepack pnpm --filter @vouch/api dev       # http://localhost:3001
-corepack pnpm --filter @vouch/worker dev
-corepack pnpm --filter @vouch/web dev
-corepack pnpm --filter @vouch/gateway dev   # optional, used when GATEWAY_URLS is set
+corepack pnpm --filter @tarebox/api dev       # http://localhost:3001
+corepack pnpm --filter @tarebox/worker dev
+corepack pnpm --filter @tarebox/web dev
+corepack pnpm --filter @tarebox/gateway dev   # optional, used when GATEWAY_URLS is set
 ```
 
 Or start a chat from the terminal:
@@ -231,7 +231,7 @@ A few more knobs:
   [`packages/github`](packages/github/README.md)), bound to a tenant. Everything else works
   without it.
 - Tenants, keys and installation bindings, with `DATABASE_URL` exported:
-  `corepack pnpm --filter @vouch/api exec node scripts/tenant.ts list` (also `create`, `key`,
+  `corepack pnpm --filter @tarebox/api exec node scripts/tenant.ts list` (also `create`, `key`,
   `bind`; see [`docs/deploy.md`](docs/deploy.md)).
 - Traces and metrics: `docker compose -f infra/observability/compose.yml up -d`, then set
   `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`. Grafana is on http://localhost:3300.

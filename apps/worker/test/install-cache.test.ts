@@ -16,7 +16,7 @@ import {
 const dirs: string[] = [];
 
 async function tree(files: Record<string, string>) {
-  const dir = await mkdtemp(join(tmpdir(), 'vouch-cache-'));
+  const dir = await mkdtemp(join(tmpdir(), 'tarebox-cache-'));
   dirs.push(dir);
   for (const [name, content] of Object.entries(files)) {
     await mkdir(dirname(join(dir, name)), { recursive: true });
@@ -203,7 +203,7 @@ describe('evict', () => {
     await Promise.all([at('img1.used', 1000), at('img2.used', 2000), at('tar1.tar', 3000)]);
     const { images, sizes } = fakeImages({ img1: 40, img2: 40, orphan: 40 }, { inUse: ['img1'] });
 
-    expect(await evict({ dir, maxBytes: 80, images })).toEqual(['pullo-deps:orphan']);
+    expect(await evict({ dir, maxBytes: 80, images })).toEqual(['tarebox-deps:orphan']);
     expect(Object.keys(sizes)).toEqual(['img1', 'img2']);
     expect((await readdir(dir)).sort()).toEqual(['img1.used', 'img2.used', 'tar1.tar']);
   });
@@ -215,7 +215,7 @@ describe('installCache', () => {
     const { images } = fakeImages({ k: 1 });
     expect(await installCache({ dir, maxBytes: 1e9, images }).lookup('k')).toEqual({
       kind: 'image',
-      image: 'pullo-deps:k',
+      image: 'tarebox-deps:k',
     });
     expect(await installCache({ dir, maxBytes: 1e9 }).lookup('k')).toEqual({
       kind: 'tar',
@@ -236,8 +236,8 @@ describe('installCache', () => {
 
     expect(built).toEqual(['k']);
     expect(await readdir(dir)).toEqual(['k.used']);
-    expect(lines[0]).toMatch(/^install cache: built pullo-deps:k in \d+\.\ds$/);
-    expect(await cache.lookup('k')).toEqual({ kind: 'image', image: 'pullo-deps:k' });
+    expect(lines[0]).toMatch(/^install cache: built tarebox-deps:k in \d+\.\ds$/);
+    expect(await cache.lookup('k')).toEqual({ kind: 'image', image: 'tarebox-deps:k' });
   });
 
   it('keeps the tar when the build fails', async () => {
@@ -286,7 +286,11 @@ describe('installCache', () => {
     const images: DepsImages = { ...fakeImages().images, list: () => Promise.resolve(listed) };
     const cache = installCache({ dir, maxBytes: 1e9, images });
 
-    expect(await cache.nearest(origin)).toEqual({ key: 'new', image: 'pullo-deps:new', depth: 2 });
+    expect(await cache.nearest(origin)).toEqual({
+      key: 'new',
+      image: 'tarebox-deps:new',
+      depth: 2,
+    });
     expect(await cache.nearest({ ...origin, tenantId: 'b' })).toBeNull();
     expect(await cache.nearest({ ...origin, repoUrl: 'https://github.com/c/d' })).toBeNull();
     expect(await installCache({ dir, maxBytes: 1e9 }).nearest(origin)).toBeNull();

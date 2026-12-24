@@ -1,5 +1,5 @@
-import type { Run, SessionWithTurns } from '@vouch/db';
-import { createMockProvider } from '@vouch/llm';
+import type { Run, SessionWithTurns } from '@tarebox/db';
+import { createMockProvider } from '@tarebox/llm';
 import { describe, expect, it } from 'vitest';
 import { changedFiles, describePullRequest } from '../src/pull-request.ts';
 
@@ -58,7 +58,7 @@ describe('describePullRequest', () => {
         '- get() never refreshes recency.\n- Made get() move the entry to the newest slot.',
       );
       expect(pr.body).toContain('Files: `src/lru.js`');
-      expect(pr.body).not.toMatch(/Testing|vouch|turn|sandbox/);
+      expect(pr.body).not.toMatch(/Testing|tarebox|turn|sandbox/);
     }
   });
 

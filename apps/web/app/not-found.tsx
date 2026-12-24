@@ -5,7 +5,7 @@ export const metadata = { title: 'Not found' };
 
 export default function NotFound() {
   return (
-    <main className="app grid min-h-0 flex-1 place-items-center bg-surface px-6">
+    <main className="grid min-h-0 flex-1 place-items-center bg-surface px-6">
       <div className="grid justify-items-center gap-2 text-center">
         <p className="rounded-xl bg-[#0b0f24] px-8 py-4 font-mono text-[64px] leading-none tracking-[0.04em] text-[#a9baff] shadow-[inset_0_2px_6px_#000]">
           404

@@ -143,7 +143,7 @@ arrived. `withRetry` is not applied on top of the gateway provider: retries live
   entry it fails with the last error. Anthropic was checked before building: only manual
   thinking (`type: "enabled"`) requires the last assistant turn to start with a thinking block;
   adaptive thinking (the default from Claude 4.7 on, which rejects `enabled`) has no such rule, and
-  vouch sends no `thinking` param. So no special case for failing over into Anthropic
+  Tarebox sends no `thinking` param. So no special case for failing over into Anthropic
   (platform.claude.com/docs/en/build-with-claude/thinking).
 - **Streaming.** The upstream call streams through `onText`; text and resets are forwarded as they
   arrive.
@@ -170,12 +170,12 @@ cacheRead, cacheWrite } } }` in USD per million tokens. Each ledger row stores t
 
 ### Telemetry
 
-OTel metrics: `vouch.gateway.queue_wait{lane,tenant}`, `vouch.gateway.lane_limit{lane}`,
-`vouch.gateway.inflight{lane}`, `vouch.gateway.upstream_errors{lane,kind}`,
-`vouch.gateway.failovers{from,to}`, `vouch.gateway.cost_micro_usd{tenant}`,
-`vouch.gateway.breaker_state{lane}` (0 closed, 1 half-open, 2 open). One span per call under the
-turn's trace. The ledger adds `vouch.gateway.tokens{tenant,direction}` (a counter, at settle) and
-`vouch.gateway.budget_remaining_micro_usd{tenant}` (a gauge over today's `tenant_usage`, budgeted
+OTel metrics: `tarebox.gateway.queue_wait{lane,tenant}`, `tarebox.gateway.lane_limit{lane}`,
+`tarebox.gateway.inflight{lane}`, `tarebox.gateway.upstream_errors{lane,kind}`,
+`tarebox.gateway.failovers{from,to}`, `tarebox.gateway.cost_micro_usd{tenant}`,
+`tarebox.gateway.breaker_state{lane}` (0 closed, 1 half-open, 2 open). One span per call under the
+turn's trace. The ledger adds `tarebox.gateway.tokens{tenant,direction}` (a counter, at settle) and
+`tarebox.gateway.budget_remaining_micro_usd{tenant}` (a gauge over today's `tenant_usage`, budgeted
 tenants only); the Grafana dashboard already has their panels.
 
 ### Deployment

@@ -1,5 +1,5 @@
-import type { Run } from '@vouch/db';
-import type { Message } from '@vouch/llm';
+import type { Run } from '@tarebox/db';
+import type { Message } from '@tarebox/llm';
 
 const text = (t: string) => [{ type: 'text' as const, text: t }];
 

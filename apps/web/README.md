@@ -1,10 +1,10 @@
-# @vouch/web
+# @tarebox/web
 
-The web app, called Tarebox on screen (`APP_NAME` in `lib/brand.ts`): chat with a coding agent about a repository. Next.js 16 (App Router, Cache
+The web app: chat with a coding agent about a repository. Next.js 16 (App Router, Cache
 Components), React 19, Tailwind 4.
 
 ```bash
-pnpm --filter @vouch/web dev     # http://localhost:3000 (needs the api on :3001 and a worker)
+pnpm --filter @tarebox/web dev     # http://localhost:3000 (needs the api on :3001 and a worker)
 ```
 
 To work on the UI without Docker, a model key or GitHub, run the demo API instead of the real one. It
@@ -12,18 +12,18 @@ seeds a chat for every state the UI can show, and plays a script for new chats a
 stop, commits and publishing go through the real endpoints, and publishing stops at a fake:
 
 ```bash
-DEFAULT_TENANT_API_KEY=... pnpm --filter @vouch/api demo   # the same key as in .env.local
+DEFAULT_TENANT_API_KEY=... pnpm --filter @tarebox/api demo   # the same key as in .env.local
 ```
 
 ## Screens
 
-| Route            | What it shows                                                                                                        |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `/`              | The public landing page: what vouch does, how it works, quality results, sign in; signed in, it redirects to `/chat` |
-| `/chat`          | New chat: the first message, a repository and branch, and the mode                                                   |
-| `/sessions/[id]` | The conversation, with the chat's changes, checks and commit bar beside it                                           |
-| `/runs/[id]`     | One turn in detail (status, tokens, time per phase, activity, diff), linked from each turn                           |
-| `/settings`      | The provider and model for new chats, and the repositories the GitHub App can see                                    |
+| Route            | What it shows                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| `/`              | Redirects to `/chat`, or to `/login` without a session. The landing page is `apps/site`    |
+| `/chat`          | New chat: the first message, a repository and branch, and the mode                         |
+| `/sessions/[id]` | The conversation, with the chat's changes, checks and commit bar beside it                 |
+| `/runs/[id]`     | One turn in detail (status, tokens, time per phase, activity, diff), linked from each turn |
+| `/settings`      | The provider and model for new chats, and the repositories the GitHub App can see          |
 
 The sidebar lists the latest 200 chats: the ones that need you first (waiting, failed,
 blocked by checks, or a push that didn't go through), then the rest by repository. Search filters them
@@ -101,8 +101,8 @@ directly. The cache is per server process and starts empty after a deploy.
 
 ## Design system
 
-[`DESIGN.md`](../../DESIGN.md) has the rules. The tokens are in `app/globals.css`, scoped to `.app`; the
-`:root` palette above them belongs to the landing page.
+[`DESIGN.md`](../../DESIGN.md) has the rules. The tokens are at the top of
+`app/globals.css`.
 
 - **Markdown** is rendered with `react-markdown` + `remark-gfm` and custom components for every
   element (lists, tables, quotes, inline code), with raw HTML skipped.
@@ -128,27 +128,27 @@ Actions create chats, send messages and cancel turns, and one route handler prox
 stream, all from the Next.js server (`lib/api.ts`, marked `server-only`). There is no CORS to configure and the API doesn't need to be
 reachable from the browser.
 
-| Variable              | Default                                     |
-| --------------------- | ------------------------------------------- |
-| `API_URL`             | `http://localhost:3001`                     |
-| `VOUCH_PASSWORD_HASH` | required to sign in: from `auth:hash`       |
-| `SESSION_SECRET`      | required to sign in: at least 32 characters |
+| Variable                | Default                                     |
+| ----------------------- | ------------------------------------------- |
+| `API_URL`               | `http://localhost:3001`                     |
+| `TAREBOX_PASSWORD_HASH` | required to sign in: from `auth:hash`       |
+| `SESSION_SECRET`        | required to sign in: at least 32 characters |
 
 For local development copy `.env.example` to `.env.local` and fill in the two sign-in values.
 
 ## Sign-in
 
-vouch has one user, so sign-in is one password
+Tarebox has one user, so sign-in is one password
 ([ADR 0011](../../docs/decisions/0011-single-user-sign-in.md)).
 
 ```bash
-pnpm --filter @vouch/web auth:hash   # prompts twice, prints VOUCH_PASSWORD_HASH=scrypt:...
+pnpm --filter @tarebox/web auth:hash   # prompts twice, prints TAREBOX_PASSWORD_HASH=scrypt:...
 ```
 
 - **The password** is stored only as a scrypt hash (N=2^15, r=8, p=1, a random salt), in
-  `VOUCH_PASSWORD_HASH`. The format uses `:` separators, so it needs no quoting in a `.env` file or
+  `TAREBOX_PASSWORD_HASH`. The format uses `:` separators, so it needs no quoting in a `.env` file or
   Docker Compose. At least 12 characters.
-- **`/login`** checks it in constant time and sets `vouch_session`: an HS256 JWT (`jose`) for the
+- **`/login`** checks it in constant time and sets `tarebox_session`: an HS256 JWT (`jose`) for the
   subject `owner`, signed with `SESSION_SECRET`, valid 7 days, `HttpOnly`, `SameSite=Lax`, and
   `Secure` in production. Five attempts a minute per client IP (the first `X-Forwarded-For`
   entry, set by the reverse proxy), then "Too many attempts".
@@ -158,14 +158,12 @@ pnpm --filter @vouch/web auth:hash   # prompts twice, prints VOUCH_PASSWORD_HASH
 - **Sign out** in the sidebar deletes the cookie. Rotating `SESSION_SECRET` signs out every
   session at once.
 - `/opengraph-image` (`app/opengraph-image.tsx`) also stays outside the gate, so link previews
-  work: a 1200×630 card rendered with `next/og`: the headline on the left and the builder cloud
-  hero pose on the right, on the dark background. `metadataBase` comes from `SITE_URL`, defaulting to
-  `https://vouch.example.com`, so `og:image` is an absolute URL; Twitter/X gets a large-image card.
+  work: a 1200×630 card rendered with `next/og`: the headline on the left and the weight on the
+  right, on brand blue. `metadataBase` comes from `SITE_URL`, defaulting to
+  `https://tarebox.example.com`, so `og:image` is an absolute URL; Twitter/X gets a large-image card.
 - `/healthz` stays outside the gate for container health checks.
 - Without both variables nobody can sign in: the login form says sign-in isn't configured.
-- `/` is the public landing page and `/chat` the app's home: `proxy.ts` lets `/` through without a
-  session and redirects it to `/chat` with one; signing in also lands on `/chat`. The look is
-  described in `DESIGN.md`.
+- `/chat` is the app's home: `proxy.ts` redirects `/` there, or to `/login` without a session.
 - Pages live in the `(app)` route group, whose layout has the sidebar; `/login` sits outside it,
   so the sign-in page never lists chats.
 

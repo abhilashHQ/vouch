@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
-import { createDb, ensureDefaultKey, tenantServiceGlobal } from '@vouch/db';
-import { githubApp } from '@vouch/github';
-import { createLLM } from '@vouch/llm';
-import { createPublishQueue, createRedis, enqueuePublish, readLive } from '@vouch/queue';
-import { carrier, startTelemetry, observeTenantSlotSeconds } from '@vouch/telemetry';
+import { createDb, ensureDefaultKey, tenantServiceGlobal } from '@tarebox/db';
+import { githubApp } from '@tarebox/github';
+import { createLLM } from '@tarebox/llm';
+import { createPublishQueue, createRedis, enqueuePublish, readLive } from '@tarebox/queue';
+import { carrier, startTelemetry, observeTenantSlotSeconds } from '@tarebox/telemetry';
 import { createApp } from './app.ts';
 import { startApprovalExpiry } from './expiry.ts';
 import { loadEnv } from './env.ts';
 
-const telemetry = startTelemetry('vouch-api');
+const telemetry = startTelemetry('tarebox-api');
 const env = loadEnv();
 const { db, pool } = createDb(env.DATABASE_URL);
 if (env.DEFAULT_TENANT_API_KEY) await ensureDefaultKey(db, env.DEFAULT_TENANT_API_KEY);
@@ -51,7 +51,7 @@ const app = createApp({
 });
 
 const server = app.listen(env.PORT, () => {
-  console.log(`vouch api listening on http://localhost:${env.PORT}`);
+  console.log(`tarebox api listening on http://localhost:${env.PORT}`);
 });
 
 async function shutdown(signal: string) {

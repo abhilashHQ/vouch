@@ -1,10 +1,10 @@
-# @vouch/worker
+# @tarebox/worker
 
 Takes runs off the `runs` queue and executes them: clone, sandbox, agent, verification, diff.
 Run as many workers as you like; each handles `WORKER_CONCURRENCY` runs at a time.
 
 ```bash
-pnpm --filter @vouch/worker dev
+pnpm --filter @tarebox/worker dev
 ```
 
 ## What happens to a run
@@ -18,8 +18,8 @@ pnpm --filter @vouch/worker dev
    transport and friends are refused.
 3. **Sandbox.** A follow-up first tries the sandbox its session kept from the previous turn (see
    [Session sandboxes](#session-sandboxes)) and, when it can use it, skips straight to step 6.
-   Otherwise a fresh container labelled with the worker id (`pullo.owner`) and run id
-   (`pullo.run`); the checkout, `.git` included, is copied to `/workspace/repo`. A repo with
+   Otherwise a fresh container labelled with the worker id (`tarebox.owner`) and run id
+   (`tarebox.run`); the checkout, `.git` included, is copied to `/workspace/repo`. A repo with
    dependencies gets network for the setup phase and larger limits (2 GB memory and disk). If the
    sandbox writes more than its disk limit, the disk watchdog kills it and the run ends as
    `disk_limit`, whatever phase it was in.
@@ -41,7 +41,7 @@ pnpm --filter @vouch/worker dev
 
    Without a lockfile, the `packageManager` field in `package.json` picks the tool, since npm
    can't install a Bun or pnpm workspace (`workspace:*` dependencies). Package caches live in
-   `/workspace/.vouch-cache`, on the same disk as `node_modules`, so pnpm and Bun hardlink files
+   `/workspace/.tarebox-cache`, on the same disk as `node_modules`, so pnpm and Bun hardlink files
    instead of copying them; the npm, pnpm and Bun caches are deleted after the install (Yarn's
    stays, Plug'n'Play reads packages from it).
 
@@ -72,7 +72,7 @@ pnpm --filter @vouch/worker dev
    to the clone, never part of a diff). An earlier version excluded it with a `':!node_modules'`
    pathspec instead, which makes `git add` fail when the repo already ignores `node_modules` and
    the folder exists; the failure went unchecked and turns on most real repos recorded an empty
-   diff. A failed diff now fails the turn. The diff is then checked with `@vouch/checks` (secrets,
+   diff. A failed diff now fails the turn. The diff is then checked with `@tarebox/checks` (secrets,
    workflow files, rewritten tests, large files) and the findings are stored on the run as
    `checks` and logged; they never fail the turn, but a blocking one stops commits and publishing
    ([ADR 0009](../../docs/decisions/0009-diff-checks.md)).
@@ -99,18 +99,18 @@ capped by the agent. A failed trace write is logged and never fails the run.
 
 ### Install cache
 
-Two tiers, looked up in order: a **dependency image** (`pullo-deps:<key>`), then a **tar** of
+Two tiers, looked up in order: a **dependency image** (`tarebox-deps:<key>`), then a **tar** of
 every `node_modules` directory, then a fresh install. Why images, and what it costs: see
 [ADR 0001](../../docs/decisions/0001-dependency-images.md).
 
 ```
 fresh:   install online → tar node_modules → cut network → agent      (tar is the snapshot)
-         after the turn, in the background: tar → image pullo-deps:<key>, then delete the tar
+         after the turn, in the background: tar → image tarebox-deps:<key>, then delete the tar
 cached:  image exists → sandbox starts from it, copy-on-write, nothing copied
          only the tar → restore it offline (the image is still building, or failed)
 ```
 
-The key (`pullo-install-v2`) is a SHA-256 of the repo URL, the sandbox image id, the install
+The key (`tarebox-install-v2`) is a SHA-256 of the repo URL, the sandbox image id, the install
 command, and every dependency file in the repo (each `package.json`, the lockfile, `pnpm-workspace.yaml`, `.npmrc`,
 `.yarnrc.yml`, `bunfig.toml`), with `.git` and `node_modules` skipped.
 
@@ -134,8 +134,8 @@ command, and every dependency file in the repo (each `package.json`, the lockfil
   outlives a run: builds run one at a time, a key is never queued twice, and a failed build is
   logged and leaves the tar in place, so the next turn still has a cache. Images are built from
   the base image by id, matching the id in the key.
-- **Every image records where it came from**, as labels: `pullo.repo` (a hash of the repo URL),
-  `pullo.base` (the base image id), `pullo.manager` and `pullo.depth` (0 for a fresh install). The
+- **Every image records where it came from**, as labels: `tarebox.repo` (a hash of the repo URL),
+  `tarebox.base` (the base image id), `tarebox.manager` and `tarebox.depth` (0 for a fresh install). The
   cache's `nearest({ repoUrl, base, manager })` returns the newest image matching all three and
   under depth 5, never one from another repo.
 - **Incremental installs** ([ADR 0003](../../docs/decisions/0003-incremental-installs.md)). On a
@@ -189,11 +189,11 @@ On the 639 MB repo, a follow-up that resumes reaches the agent in 1.6 s, most of
 
 `publishSession(deps, sessionId)` pushes a chat to a branch on GitHub
 ([ADR 0005](../../docs/decisions/0005-publishing-chats-as-branches.md)). It runs on the host,
-never in a sandbox, with an installation token from `@vouch/github`.
+never in a sandbox, with an installation token from `@tarebox/github`.
 
 - **One branch per chat**, created from the base branch on the first push and named after the
-  pull request's title, `vouch/<title slug>-<session id>`, e.g.
-  `vouch/add-capitalize-string-utility-function-2510dee0`: the title is written before the first
+  pull request's title, `tarebox/<title slug>-<session id>`, e.g.
+  `tarebox/add-capitalize-string-utility-function-2510dee0`: the title is written before the first
   push, so the branch and the pull request say the same thing. The slug is cut at the last whole
   word within 40 characters; a chat pushed without a pull request is named after its first
   message.
@@ -217,7 +217,7 @@ never in a sandbox, with an installation token from `@vouch/github`.
 - **Title and description** come from the chat's own model: the turns and the changed files go
   in, a title line and a markdown body come out. A failed call or an unusable reply falls back to
   the chat title and the turns' summaries. The description reads like one a person wrote: it
-  never mentions vouch, the chat or sandboxes. When the repo has a test command, vouch adds a
+  never mentions Tarebox, the chat or sandboxes. When the repo has a test command, Tarebox adds a
   `## Testing` section saying it passes; without one there is no testing section.
 - **After the pull request exists**, a new commit is pushed as soon as it is saved. Turns are
   never pushed on their own.
@@ -247,7 +247,7 @@ every sandbox speed change is measured against.
 With `deps.live` set (`main.ts` wires it to `publishLive`), the worker also streams each phase
 and every agent event to Redis the moment it happens, then `end` once the result is recorded.
 Publishing is fire-and-forget: a slow or failed Redis write is logged and never holds up the
-agent or fails the run. A worker that lost its run publishes nothing more. See `@vouch/queue`.
+agent or fails the run. A worker that lost its run publishes nothing more. See `@tarebox/queue`.
 
 The model's text streams too: the worker passes `onText` to the agent (only when there is a
 live stream), and `textStream` batches each step's text into `text` messages at most every
@@ -311,18 +311,18 @@ the worker stops taking jobs, lets active runs finish, then closes Redis and Pos
 | ---------------------------------------------- | ------------------------------------------------------------------- |
 | `DATABASE_URL`                                 | required (Neon, pooled)                                             |
 | `REDIS_URL`                                    | `redis://localhost:6379`                                            |
-| `SANDBOX_IMAGE`                                | `vouch-sandbox:dev`                                                 |
+| `SANDBOX_IMAGE`                                | `tarebox-sandbox:dev`                                               |
 | `WORKER_ID`                                    | `<hostname>-<random>`                                               |
 | `WORKER_CONCURRENCY`                           | `1`                                                                 |
 | `ALLOW_FILE_REPOS`                             | `false`                                                             |
 | `TOKEN_BUDGET`                                 | `500000` tokens per turn, unless the chat sets `config.tokenBudget` |
 | `JANITOR_INTERVAL_MS`                          | `60000`                                                             |
-| `INSTALL_CACHE_DIR`                            | `~/.cache/vouch/installs`; empty disables the cache                 |
+| `INSTALL_CACHE_DIR`                            | `~/.cache/tarebox/installs`; empty disables the cache               |
 | `INSTALL_CACHE_MAX_MB`                         | `10240`                                                             |
 | `SESSION_SANDBOXES_MAX`                        | `2`; sandboxes kept between turns, `0` disables                     |
 | `SESSION_SANDBOX_IDLE_MS`                      | `600000` (10 min)                                                   |
-| `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_PATH` | unset: publishing to GitHub is off. See `@vouch/github`             |
-| `LLM_*`, API keys                              | see `@vouch/llm`                                                    |
+| `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_PATH` | unset: publishing to GitHub is off. See `@tarebox/github`           |
+| `LLM_*`, API keys                              | see `@tarebox/llm`                                                  |
 
 ## Known limits (M2)
 
@@ -339,8 +339,8 @@ the worker stops taking jobs, lets active runs finish, then closes Redis and Pos
 ## Testing
 
 ```bash
-pnpm --filter @vouch/worker test               # clone safety, no docker
-pnpm --filter @vouch/worker test:integration   # whole pipeline: PGlite, scripted LLM, real sandboxes
+pnpm --filter @tarebox/worker test               # clone safety, no docker
+pnpm --filter @tarebox/worker test:integration   # whole pipeline: PGlite, scripted LLM, real sandboxes
 ```
 
 The integration tests drive real sandboxes against a local git copy of

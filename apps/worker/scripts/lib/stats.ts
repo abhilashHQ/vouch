@@ -1,5 +1,5 @@
-import type { RunStatus } from '@vouch/db';
-import { mean, percentile } from '@vouch/stats';
+import type { RunStatus } from '@tarebox/db';
+import { mean, percentile } from '@tarebox/stats';
 
 export {
   mean,
@@ -8,7 +8,7 @@ export {
   seededRandom,
   tenantArrivals,
   type TenantSpec,
-} from '@vouch/stats';
+} from '@tarebox/stats';
 
 export const TERMINAL = new Set<RunStatus>(['succeeded', 'failed', 'error', 'cancelled']);
 

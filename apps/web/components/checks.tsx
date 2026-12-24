@@ -1,5 +1,4 @@
 import { ShieldAlert, TriangleAlert } from 'lucide-react';
-import { withAppName } from '@/lib/brand';
 import { blocks, warnings } from '@/lib/ship';
 import type { Finding, Run } from '@/lib/types';
 import { AskToFix } from './ask-to-fix';
@@ -9,7 +8,7 @@ function Findings({ findings }: { findings: Finding[] }) {
   return (
     <ul className="grid gap-1 [overflow-wrap:anywhere]">
       {findings.map((f) => (
-        <li key={`${f.kind}-${f.file}-${f.line ?? ''}`}>{withAppName(f.message)}</li>
+        <li key={`${f.kind}-${f.file}-${f.line ?? ''}`}>{f.message}</li>
       ))}
     </ul>
   );

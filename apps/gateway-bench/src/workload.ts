@@ -1,5 +1,5 @@
-import type { CompletionResponse, Message, ToolSpec } from '@vouch/llm';
-import { seededRandom, seedOf, tenantArrivals } from '@vouch/stats';
+import type { CompletionResponse, Message, ToolSpec } from '@tarebox/llm';
+import { seededRandom, seedOf, tenantArrivals } from '@tarebox/stats';
 import type { ExperimentConfig, TurnShape } from './config.ts';
 import { marker } from './upstream.ts';
 

@@ -1,4 +1,4 @@
-import type { Run } from '@vouch/db';
+import type { Run } from '@tarebox/db';
 import { describe, expect, it } from 'vitest';
 import { buildHistory, latestDiff, replyOf } from '../src/history.ts';
 

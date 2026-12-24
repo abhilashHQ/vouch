@@ -34,4 +34,4 @@ if (again !== password) {
   console.error("The passwords don't match.");
   process.exit(1);
 }
-console.log(`VOUCH_PASSWORD_HASH=${await hashPassword(password)}`);
+console.log(`TAREBOX_PASSWORD_HASH=${await hashPassword(password)}`);

@@ -5,7 +5,7 @@ import {
   type Message,
   type TextEvent,
   type ToolResultBlock,
-} from '@vouch/llm';
+} from '@tarebox/llm';
 import { repoOverview } from './overview.ts';
 import { chatPrompt, systemPrompt } from './prompt.ts';
 import { executeTool } from './tools/execute.ts';

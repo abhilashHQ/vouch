@@ -5,7 +5,7 @@ WORKDIR /repo
 
 FROM base AS prune
 COPY . .
-RUN pnpm dlx turbo@2.11.8 prune @vouch/worker --docker
+RUN pnpm dlx turbo@2.11.8 prune @tarebox/worker --docker
 
 FROM base AS deps
 COPY --from=prune /repo/out/json/ .
@@ -18,11 +18,11 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 # Pre-rename path on purpose: the baked sandbox-host AMIs mount the install volume here.
 ENV NODE_ENV=production \
-  INSTALL_CACHE_DIR=/var/lib/pullo/installs
+  INSTALL_CACHE_DIR=/var/lib/tarebox/installs
 WORKDIR /repo
 COPY --from=deps /repo/ .
 COPY --from=prune /repo/out/full/ .
-RUN mkdir -p /var/lib/pullo/installs && chown -R node:node /var/lib/pullo
+RUN mkdir -p /var/lib/tarebox/installs && chown -R node:node /var/lib/tarebox
 WORKDIR /repo/apps/worker
 USER node
 ENTRYPOINT ["tini", "--"]

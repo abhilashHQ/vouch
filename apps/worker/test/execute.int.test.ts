@@ -13,31 +13,31 @@ import {
   createSession,
   getRunGlobal,
   listRunEvents,
-} from '@vouch/db';
-import { claimRun, reset, sql, testDb, type TestDb } from '@vouch/db/testing';
+} from '@tarebox/db';
+import { claimRun, reset, sql, testDb, type TestDb } from '@tarebox/db/testing';
 import {
   createMockProvider,
   LLMError,
   type ContentBlock,
   type LLMProvider,
   type MockScript,
-} from '@vouch/llm';
-import type { LiveMessage } from '@vouch/queue';
-import { listSandboxes } from '@vouch/sandbox';
+} from '@tarebox/llm';
+import type { LiveMessage } from '@tarebox/queue';
+import { listSandboxes } from '@tarebox/sandbox';
 import Docker from 'dockerode';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { runNext } from './run-next.ts';
 import type { WorkerDeps } from '../src/types.ts';
 
 const fixture = fileURLToPath(new URL('../../../packages/agent/fixtures/add-bug', import.meta.url));
-const image = process.env.SANDBOX_IMAGE ?? 'vouch-sandbox:dev';
+const image = process.env.SANDBOX_IMAGE ?? 'tarebox-sandbox:dev';
 let db: TestDb;
 let origin: string;
 let repoUrl: string;
 
 beforeAll(async () => {
   db = await testDb();
-  origin = await mkdtemp(join(tmpdir(), 'vouch-worker-origin-'));
+  origin = await mkdtemp(join(tmpdir(), 'tarebox-worker-origin-'));
   await cp(fixture, origin, { recursive: true });
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: origin });
@@ -89,7 +89,7 @@ const newRun = (config: Record<string, unknown> = {}) =>
   );
 
 async function leftovers(runId: string) {
-  return (await listSandboxes(new Docker(), { 'pullo.run': runId })).length;
+  return (await listSandboxes(new Docker(), { 'tarebox.run': runId })).length;
 }
 
 describe('executeClaimed', () => {

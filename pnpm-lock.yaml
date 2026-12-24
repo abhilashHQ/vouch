@@ -184,19 +184,19 @@ importers:
 
   apps/api:
     dependencies:
-      '@vouch/db':
+      '@tarebox/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@vouch/github':
+      '@tarebox/github':
         specifier: workspace:*
         version: link:../../packages/github
-      '@vouch/llm':
+      '@tarebox/llm':
         specifier: workspace:*
         version: link:../../packages/llm
-      '@vouch/queue':
+      '@tarebox/queue':
         specifier: workspace:*
         version: link:../../packages/queue
-      '@vouch/telemetry':
+      '@tarebox/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
       express:
@@ -215,10 +215,10 @@ importers:
       '@types/node':
         specifier: ^22.20.5
         version: 22.20.5
-      '@vouch/eslint-config':
+      '@tarebox/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
-      '@vouch/tsconfig':
+      '@tarebox/tsconfig':
         specifier: workspace:*
         version: link:../../packages/tsconfig
       eslint:
@@ -236,13 +236,13 @@ importers:
       '@aws-sdk/client-auto-scaling':
         specifier: 3.1176.0
         version: 3.1176.0
-      '@vouch/db':
+      '@tarebox/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@vouch/queue':
+      '@tarebox/queue':
         specifier: workspace:*
         version: link:../../packages/queue
-      '@vouch/telemetry':
+      '@tarebox/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
       zod:
@@ -252,10 +252,10 @@ importers:
       '@types/node':
         specifier: ^22.20.5
         version: 22.20.5
-      '@vouch/eslint-config':
+      '@tarebox/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
-      '@vouch/tsconfig':
+      '@tarebox/tsconfig':
         specifier: workspace:*
         version: link:../../packages/tsconfig
       eslint:
@@ -270,16 +270,16 @@ importers:
 
   apps/gateway:
     dependencies:
-      '@vouch/db':
+      '@tarebox/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@vouch/gateway-core':
+      '@tarebox/gateway-core':
         specifier: workspace:*
         version: link:../../packages/gateway-core
-      '@vouch/llm':
+      '@tarebox/llm':
         specifier: workspace:*
         version: link:../../packages/llm
-      '@vouch/telemetry':
+      '@tarebox/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
       zod:
@@ -292,10 +292,10 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
-      '@vouch/eslint-config':
+      '@tarebox/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
-      '@vouch/tsconfig':
+      '@tarebox/tsconfig':
         specifier: workspace:*
         version: link:../../packages/tsconfig
       drizzle-orm:
@@ -316,13 +316,13 @@ importers:
 
   apps/gateway-bench:
     dependencies:
-      '@vouch/db':
+      '@tarebox/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@vouch/llm':
+      '@tarebox/llm':
         specifier: workspace:*
         version: link:../../packages/llm
-      '@vouch/stats':
+      '@tarebox/stats':
         specifier: workspace:*
         version: link:../../packages/stats
       zod:
@@ -332,10 +332,10 @@ importers:
       '@types/node':
         specifier: ^22.20.5
         version: 22.20.5
-      '@vouch/eslint-config':
+      '@tarebox/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
-      '@vouch/tsconfig':
+      '@tarebox/tsconfig':
         specifier: workspace:*
         version: link:../../packages/tsconfig
       eslint:
@@ -448,28 +448,28 @@ importers:
 
   apps/worker:
     dependencies:
-      '@vouch/agent':
+      '@tarebox/agent':
         specifier: workspace:*
         version: link:../../packages/agent
-      '@vouch/checks':
+      '@tarebox/checks':
         specifier: workspace:*
         version: link:../../packages/checks
-      '@vouch/db':
+      '@tarebox/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@vouch/github':
+      '@tarebox/github':
         specifier: workspace:*
         version: link:../../packages/github
-      '@vouch/llm':
+      '@tarebox/llm':
         specifier: workspace:*
         version: link:../../packages/llm
-      '@vouch/queue':
+      '@tarebox/queue':
         specifier: workspace:*
         version: link:../../packages/queue
-      '@vouch/sandbox':
+      '@tarebox/sandbox':
         specifier: workspace:*
         version: link:../../packages/sandbox
-      '@vouch/telemetry':
+      '@tarebox/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry
       bullmq:
@@ -497,13 +497,13 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
-      '@vouch/eslint-config':
+      '@tarebox/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
-      '@vouch/stats':
+      '@tarebox/stats':
         specifier: workspace:*
         version: link:../../packages/stats
-      '@vouch/tsconfig':
+      '@tarebox/tsconfig':
         specifier: workspace:*
         version: link:../../packages/tsconfig
       dockerode:
@@ -521,10 +521,10 @@ importers:
 
   packages/agent:
     dependencies:
-      '@vouch/llm':
+      '@tarebox/llm':
         specifier: workspace:*
         version: link:../llm
-      '@vouch/sandbox':
+      '@tarebox/sandbox':
         specifier: workspace:*
         version: link:../sandbox
       picomatch:
@@ -540,13 +540,13 @@ importers:
       '@types/picomatch':
         specifier: ^4.0.3
         version: 4.0.3
-      '@vouch/checks':
+      '@tarebox/checks':
         specifier: workspace:*
         version: link:../checks
-      '@vouch/eslint-config':
+      '@tarebox/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@vouch/tsconfig':
+      '@tarebox/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       eslint:
@@ -564,10 +564,10 @@ importers:
       '@types/node':
         specifier: ^22.20.5
         version: 22.20.5
-      '@vouch/eslint-config':
+      '@tarebox/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@vouch/tsconfig':
+      '@tarebox/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       eslint:
@@ -582,7 +582,7 @@ importers:
 
   packages/db:
     dependencies:
-      '@vouch/checks':
+      '@tarebox/checks':
         specifier: workspace:*
         version: link:../checks
       drizzle-orm:
@@ -601,10 +601,10 @@ importers:
       '@types/pg':
         specifier: ^8.23.1
         version: 8.23.1
-      '@vouch/eslint-config':
+      '@tarebox/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@vouch/tsconfig':
+      '@tarebox/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       drizzle-kit:
@@ -638,7 +638,7 @@ importers:
 
   packages/gateway-core:
     dependencies:
-      '@vouch/llm':
+      '@tarebox/llm':
         specifier: workspace:*
         version: link:../llm
       zod:
@@ -648,10 +648,10 @@ importers:
       '@types/node':
         specifier: ^22.20.5
         version: 22.20.5
-      '@vouch/eslint-config':
+      '@tarebox/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@vouch/tsconfig':
+      '@tarebox/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       eslint:
@@ -669,10 +669,10 @@ importers:
       '@types/node':
         specifier: ^22.20.5
         version: 22.20.5
-      '@vouch/eslint-config':
+      '@tarebox/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@vouch/tsconfig':
+      '@tarebox/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       eslint:
@@ -700,10 +700,10 @@ importers:
       '@types/node':
         specifier: ^22.20.5
         version: 22.20.5
-      '@vouch/eslint-config':
+      '@tarebox/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@vouch/tsconfig':
+      '@tarebox/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       eslint:
@@ -728,10 +728,10 @@ importers:
       '@types/node':
         specifier: ^22.20.5
         version: 22.20.5
-      '@vouch/eslint-config':
+      '@tarebox/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@vouch/tsconfig':
+      '@tarebox/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       eslint:
@@ -762,10 +762,10 @@ importers:
       '@types/tar-fs':
         specifier: ^2.0.4
         version: 2.0.4
-      '@vouch/eslint-config':
+      '@tarebox/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@vouch/tsconfig':
+      '@tarebox/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       eslint:
@@ -783,10 +783,10 @@ importers:
       '@types/node':
         specifier: ^22.20.5
         version: 22.20.5
-      '@vouch/eslint-config':
+      '@tarebox/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@vouch/tsconfig':
+      '@tarebox/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       eslint:
@@ -832,10 +832,10 @@ importers:
       '@types/node':
         specifier: ^22.20.5
         version: 22.20.5
-      '@vouch/eslint-config':
+      '@tarebox/eslint-config':
         specifier: workspace:*
         version: link:../eslint-config
-      '@vouch/tsconfig':
+      '@tarebox/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
       eslint:

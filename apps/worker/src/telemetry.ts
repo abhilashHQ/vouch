@@ -1,7 +1,7 @@
-import { executeTool, type ToolExecutor } from '@vouch/agent';
-import type { Run } from '@vouch/db';
-import { LLMError, type LLMProvider } from '@vouch/llm';
-import { meters, recordSpan, withSpan } from '@vouch/telemetry';
+import { executeTool, type ToolExecutor } from '@tarebox/agent';
+import type { Run } from '@tarebox/db';
+import { LLMError, type LLMProvider } from '@tarebox/llm';
+import { meters, recordSpan, withSpan } from '@tarebox/telemetry';
 
 const seconds = (ms: number) => ms / 1000;
 

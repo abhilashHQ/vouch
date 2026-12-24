@@ -20,8 +20,8 @@ import {
   listRunEvents,
   listRunsForTenant,
   listSessions,
-} from '@vouch/db';
-import { carrier } from '@vouch/telemetry';
+} from '@tarebox/db';
+import { carrier } from '@tarebox/telemetry';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import { ZodError } from 'zod';
 import {
@@ -44,7 +44,7 @@ import { traceRequests } from './tracing.ts';
 import { draftCommitMessage } from './commit-message.ts';
 import { parseCursor, streamRun } from './stream.ts';
 import type { AppDeps } from './types.ts';
-import { GitHubError, NotInstalledError } from '@vouch/github';
+import { GitHubError, NotInstalledError } from '@tarebox/github';
 
 const APPROVAL_MODES = new Set(['confirm', 'edits']);
 const codexRefusal = {

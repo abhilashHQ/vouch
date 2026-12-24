@@ -1,4 +1,4 @@
-import { claimNext } from '@vouch/db';
+import { claimNext } from '@tarebox/db';
 import { executeClaimed } from '../src/execute.ts';
 import type { RunOutcome, WorkerDeps } from '../src/types.ts';
 

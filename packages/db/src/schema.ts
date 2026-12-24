@@ -1,4 +1,4 @@
-import type { Finding } from '@vouch/checks';
+import type { Finding } from '@tarebox/checks';
 import type {
   ApprovalStatus,
   PhaseTiming,

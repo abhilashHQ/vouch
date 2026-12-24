@@ -1,5 +1,5 @@
 {
-  "name": "@vouch/web",
+  "name": "@tarebox/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {

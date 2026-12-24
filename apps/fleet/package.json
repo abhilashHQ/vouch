@@ -1,5 +1,5 @@
 {
-  "name": "@vouch/fleet",
+  "name": "@tarebox/fleet",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,14 +12,14 @@
   },
   "dependencies": {
     "@aws-sdk/client-auto-scaling": "3.1176.0",
-    "@vouch/db": "workspace:*",
-    "@vouch/queue": "workspace:*",
-    "@vouch/telemetry": "workspace:*",
+    "@tarebox/db": "workspace:*",
+    "@tarebox/queue": "workspace:*",
+    "@tarebox/telemetry": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@vouch/eslint-config": "workspace:*",
-    "@vouch/tsconfig": "workspace:*",
+    "@tarebox/eslint-config": "workspace:*",
+    "@tarebox/tsconfig": "workspace:*",
     "@types/node": "^22.20.5",
     "eslint": "^10.13.0",
     "typescript": "~6.0.3",

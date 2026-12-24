@@ -1,4 +1,4 @@
-name: vouch
+name: tarebox
 
 services:
   redis:

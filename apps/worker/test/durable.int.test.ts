@@ -11,15 +11,15 @@ import {
   listRunEvents,
   pendingApproval,
   readJournal,
-} from '@vouch/db';
-import { reset, sql, testDb, type TestDb } from '@vouch/db/testing';
+} from '@tarebox/db';
+import { reset, sql, testDb, type TestDb } from '@tarebox/db/testing';
 import {
   createMockProvider,
   type CompletionRequest,
   type ContentBlock,
   type LLMProvider,
-} from '@vouch/llm';
-import { listSandboxes } from '@vouch/sandbox';
+} from '@tarebox/llm';
+import { listSandboxes } from '@tarebox/sandbox';
 import Docker from 'dockerode';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { runNext } from './run-next.ts';
@@ -27,14 +27,14 @@ import { sessionSandboxes } from '../src/session-sandboxes.ts';
 import type { RunOutcome, WorkerDeps } from '../src/types.ts';
 
 const fixture = fileURLToPath(new URL('../../../packages/agent/fixtures/add-bug', import.meta.url));
-const image = process.env.SANDBOX_IMAGE ?? 'vouch-sandbox:dev';
+const image = process.env.SANDBOX_IMAGE ?? 'tarebox-sandbox:dev';
 let db: TestDb;
 let origin: string;
 let repoUrl: string;
 
 beforeAll(async () => {
   db = await testDb();
-  origin = await mkdtemp(join(tmpdir(), 'vouch-durable-origin-'));
+  origin = await mkdtemp(join(tmpdir(), 'tarebox-durable-origin-'));
   await cp(fixture, origin, { recursive: true });
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: origin });
@@ -93,7 +93,7 @@ const newSession = (mode: 'auto' | 'confirm') =>
   );
 
 const leftovers = async (runId: string) =>
-  (await listSandboxes(new Docker(), { 'pullo.run': runId })).length;
+  (await listSandboxes(new Docker(), { 'tarebox.run': runId })).length;
 
 describe('durable turns', () => {
   it('finishes a turn whose worker died mid-way, without redoing the steps it journaled', async () => {

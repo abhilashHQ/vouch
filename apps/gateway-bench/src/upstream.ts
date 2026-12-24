@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
-import { seededRandom, seedOf } from '@vouch/stats';
+import { seededRandom, seedOf } from '@tarebox/stats';
 import type { UpstreamConfig } from './config.ts';
 import { faultAt, limitAt, TokenBucket } from './limits.ts';
 

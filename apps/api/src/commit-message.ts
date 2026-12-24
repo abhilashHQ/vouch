@@ -1,5 +1,5 @@
-import { lastCommittedDiff, latestWork, type SessionWithTurns } from '@vouch/db';
-import type { LLMProvider } from '@vouch/llm';
+import { lastCommittedDiff, latestWork, type SessionWithTurns } from '@tarebox/db';
+import type { LLMProvider } from '@tarebox/llm';
 
 export type FileChange = { path: string; status: 'added' | 'changed' | 'reverted' };
 

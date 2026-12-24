@@ -9,9 +9,8 @@ export const DEFAULT_LIMITS: SandboxLimits = {
   workspaceMb: 1024,
 };
 
-// Pre-rename labels on purpose: the janitor must still find containers started before the rename.
-export const SANDBOX_LABEL = 'pullo.sandbox';
-export const OWNER_LABEL = 'pullo.owner';
+export const SANDBOX_LABEL = 'tarebox.sandbox';
+export const OWNER_LABEL = 'tarebox.owner';
 
 const MB = 1024 * 1024;
 

@@ -1,5 +1,5 @@
 {
-  "name": "@vouch/gateway",
+  "name": "@tarebox/gateway",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -12,15 +12,15 @@
     "test:integration": "vitest run .int.test"
   },
   "dependencies": {
-    "@vouch/db": "workspace:*",
-    "@vouch/gateway-core": "workspace:*",
-    "@vouch/llm": "workspace:*",
-    "@vouch/telemetry": "workspace:*",
+    "@tarebox/db": "workspace:*",
+    "@tarebox/gateway-core": "workspace:*",
+    "@tarebox/llm": "workspace:*",
+    "@tarebox/telemetry": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@vouch/eslint-config": "workspace:*",
-    "@vouch/tsconfig": "workspace:*",
+    "@tarebox/eslint-config": "workspace:*",
+    "@tarebox/tsconfig": "workspace:*",
     "@types/node": "^22.20.5",
     "@types/pg": "^8.23.1",
     "drizzle-orm": "^0.45.4",

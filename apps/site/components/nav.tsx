@@ -17,7 +17,7 @@ export function Logo() {
       <span className="logo-mark">
         <Image src={idleHead} alt="" width={28} height={28} />
       </span>
-      vouch
+      Tarebox
     </span>
   );
 }
@@ -48,7 +48,7 @@ export function Nav() {
   return (
     <header className={`nav${scrolled ? ' scrolled' : ''}`}>
       <div className="wrap">
-        <a href="#top" aria-label="vouch, back to top">
+        <a href="#top" aria-label="tarebox, back to top">
           <Logo />
         </a>
         <nav className="nav-pill" aria-label="Main" ref={pill}>

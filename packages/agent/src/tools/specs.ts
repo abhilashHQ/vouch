@@ -1,4 +1,4 @@
-import type { ToolSpec } from '@vouch/llm';
+import type { ToolSpec } from '@tarebox/llm';
 import { z } from 'zod';
 import type { AgentMode, ToolName } from '../types.ts';
 import { TOOLS } from './definitions.ts';

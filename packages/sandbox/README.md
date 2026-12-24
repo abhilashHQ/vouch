@@ -1,13 +1,13 @@
-# @vouch/sandbox
+# @tarebox/sandbox
 
 Runs untrusted code in a locked-down Docker container. Every agent run gets its own sandbox,
 and every tool call the agent makes (read a file, run tests, grep) executes inside it.
 
 ```ts
-import { createSandbox } from '@vouch/sandbox';
+import { createSandbox } from '@tarebox/sandbox';
 
 const sandbox = await createSandbox({
-  image: 'vouch-sandbox:dev',
+  image: 'tarebox-sandbox:dev',
   owner: workerId,
   limits: { cpus: 2 },
 });
@@ -33,7 +33,7 @@ try {
 | `sandbox.disconnectNetwork()`                                               | Cuts a `network: 'bridge'` sandbox off the network for good. Safe to call twice.                                                                                                                                                                                                             |
 | `sandbox.destroy()`                                                         | Force-removes the container. Safe to call more than once; concurrent calls all wait for the same removal.                                                                                                                                                                                    |
 | `reapSandboxes({ isOwnerAlive, minAgeMs, maxAgeMs, labels })`               | Removes leftover sandboxes; returns what it removed and why. See [Cleanup](#cleanup).                                                                                                                                                                                                        |
-| `listSandboxes(docker, labels?)`                                            | Every `pullo.sandbox` container with its state, age and owner.                                                                                                                                                                                                                               |
+| `listSandboxes(docker, labels?)`                                            | Every `tarebox.sandbox` container with its state, age and owner.                                                                                                                                                                                                                             |
 | `buildImage({ base, repo, tag, tar, dest, labels, timeoutMs })`             | Unpacks a tar into `dest` in a fresh sandbox of `base` and commits it as `repo:tag`; returns the image id. See [Dependency images](#dependency-images).                                                                                                                                      |
 | `hasImage(ref)`, `removeImage(ref)`, `listImages(label)`                    | Whether an image exists; remove one (`false` while a container uses it); images with a label, each with its tags, labels and `createdAt`.                                                                                                                                                    |
 | `imageId(image)`                                                            | The image's content id (`sha256:…`), e.g. to key caches to the exact image.                                                                                                                                                                                                                  |
@@ -51,7 +51,7 @@ try {
 | `User: 1000:1000`                   | Never runs as root.                                                                                                                                                                                                  |
 | `MemorySwap = Memory`               | Swap off, so a memory hog is killed instead of thrashing.                                                                                                                                                            |
 | `PidsLimit`                         | Fork bombs hit the limit instead of taking down the host.                                                                                                                                                            |
-| `pullo.sandbox` label               | Lets a janitor find and reap sandboxes left behind by a crashed worker.                                                                                                                                              |
+| `tarebox.sandbox` label             | Lets a janitor find and reap sandboxes left behind by a crashed worker.                                                                                                                                              |
 
 ## Setup network
 
@@ -72,7 +72,7 @@ install too, so install scripts run as untrusted code like everything else.
 `oven/bun` image, pinned with `BUN_VERSION`), and pnpm and yarn preinstalled with corepack
 under `/opt/corepack`, which uid 1000 can't write to, but corepack writes to its home
 whenever a repo pins a different version (`"packageManager": "pnpm@10.33.0"`). So
-`COREPACK_HOME` points at `/tmp/corepack`, and the entrypoint (`vouch-init.sh`) seeds it with
+`COREPACK_HOME` points at `/tmp/corepack`, and the entrypoint (`tarebox-init.sh`) seeds it with
 symlinks to the preinstalled versions: those still work offline, and a pinned version can be
 downloaded during setup. `pnpm sandbox:smoke` checks all of this.
 
@@ -162,7 +162,7 @@ A more precise per-command process tracker (an in-sandbox daemon) is planned for
 ## Cleanup
 
 `destroy()` runs in a `finally`, which only helps while the worker is alive. If a worker crashes,
-its sandboxes keep running. `reapSandboxes` lists every `pullo.sandbox` container and removes:
+its sandboxes keep running. `reapSandboxes` lists every `tarebox.sandbox` container and removes:
 
 | Reason        | When                                                                                  |
 | ------------- | ------------------------------------------------------------------------------------- |
@@ -184,10 +184,10 @@ cleaned up.
 ## Testing
 
 ```bash
-pnpm --filter @vouch/sandbox test               # unit tests, no docker needed
-pnpm sandbox:build                             # once: build vouch-sandbox:dev
-pnpm --filter @vouch/sandbox test:integration   # real containers
+pnpm --filter @tarebox/sandbox test               # unit tests, no docker needed
+pnpm sandbox:build                             # once: build tarebox-sandbox:dev
+pnpm --filter @tarebox/sandbox test:integration   # real containers
 ```
 
-Integration tests use `SANDBOX_IMAGE` (default `vouch-sandbox:dev`), have a 30 s timeout (a
+Integration tests use `SANDBOX_IMAGE` (default `tarebox-sandbox:dev`), have a 30 s timeout (a
 cold container start takes 2–8 s on a loaded laptop) and run in CI's `infra` job.

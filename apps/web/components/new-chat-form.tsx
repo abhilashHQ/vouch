@@ -36,7 +36,7 @@ const SUGGESTIONS: { Icon: LucideIcon; title: string; prompt: string }[] = [
 
 const REPO_ICON = <BrandLogo name="github" size={14} className="mt-px" />;
 
-const LAST_REPO = 'vouch-repo';
+const LAST_REPO = 'tarebox-repo';
 const BY_URL = 'url:';
 const GITHUB = /^(?:https:\/\/github\.com\/)?([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/;
 

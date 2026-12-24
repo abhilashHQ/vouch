@@ -12,10 +12,10 @@ const instrumentSerif = Instrument_Serif({
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://vouch-coding-agent.vercel.app'),
-  title: 'vouch: the coding agent that checks its own homework',
+  title: 'tarebox: the coding agent that checks its own homework',
   description:
-    'Point vouch at a GitHub repo. It works in a sealed gVisor sandbox, reruns your own tests with only its diff applied, and opens the PR.',
-  openGraph: { type: 'website', siteName: 'vouch', url: '/' },
+    'Point Tarebox at a GitHub repo. It works in a sealed gVisor sandbox, reruns your own tests with only its diff applied, and opens the PR.',
+  openGraph: { type: 'website', siteName: 'tarebox', url: '/' },
   twitter: { card: 'summary_large_image' },
 };
 

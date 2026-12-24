@@ -1,4 +1,4 @@
 {
-  "extends": "@vouch/tsconfig/node.json",
+  "extends": "@tarebox/tsconfig/node.json",
   "include": ["src", "test", "scripts", "vitest.config.ts"]
 }

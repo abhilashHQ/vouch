@@ -4,6 +4,6 @@ import { greet } from '@fixture/greet';
 import ms from 'ms';
 
 test('resolves the workspace package and the registry package', () => {
-  assert.equal(greet('vouch'), 'hello vouch');
+  assert.equal(greet('tarebox'), 'hello tarebox');
   assert.equal(ms('2h'), 7_200_000);
 });
