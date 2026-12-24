@@ -11,8 +11,8 @@ import { row } from './chat-list';
 import { Mark, Wordmark } from './mark';
 import { ThemeToggle } from './theme-toggle';
 
-const KEY = 'vouch.sidebar';
-const EVENT = 'vouch-sidebar';
+const KEY = 'tarebox.sidebar';
+const EVENT = 'tarebox-sidebar';
 
 function readCollapsed(): boolean {
   try {

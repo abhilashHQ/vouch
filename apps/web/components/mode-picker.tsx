@@ -36,7 +36,7 @@ const MODES: {
   { id: 'auto', label: 'Auto', detail: 'Nothing waits for you.', Icon: Zap, approvals: false },
 ];
 
-const LAST_MODE = 'vouch-mode';
+const LAST_MODE = 'tarebox-mode';
 export const DEFAULT_MODE: RunMode = 'confirm';
 
 /** The mode picked last time, so a new chat starts where you left off. */

@@ -5,8 +5,8 @@ import {
   recordPublishError,
   recordPush,
   type Db,
-} from '@vouch/db';
-import { parseRepo } from '@vouch/github';
+} from '@tarebox/db';
+import { parseRepo } from '@tarebox/github';
 import { branchName, publishCommits, PublishError, type PublishResult } from './publish.ts';
 
 export type Publisher = {
@@ -16,7 +16,7 @@ export type Publisher = {
 
 export type PublishDeps = { db: Db; github?: Publisher; allowFileRepos?: boolean };
 
-const LOCAL_AUTHOR = { name: 'vouch', email: 'vouch@localhost' };
+const LOCAL_AUTHOR = { name: 'tarebox', email: 'tarebox@localhost' };
 
 export async function publishSession(
   deps: PublishDeps,

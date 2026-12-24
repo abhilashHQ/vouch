@@ -1,4 +1,4 @@
-import type { Usage } from '@vouch/llm';
+import type { Usage } from '@tarebox/llm';
 import { z } from 'zod';
 
 /** USD per million tokens, to a thousandth, so a call is priced in exact integer arithmetic. */

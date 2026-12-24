@@ -1,4 +1,4 @@
-{$VOUCH_DOMAIN} {
+{$TAREBOX_DOMAIN} {
 	encode zstd gzip
 
 	header {

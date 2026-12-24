@@ -241,12 +241,12 @@ describe('recordPush / recordPublishError', () => {
     );
 
     await recordPush(db, session.id, {
-      branch: 'vouch/why-cache-1a2b3c4d',
+      branch: 'tarebox/why-cache-1a2b3c4d',
       pushedTurn: 2,
       pushedSha: 'abc123',
     });
     expect(await getSession(db, session.id, DEFAULT_TENANT_ID)).toMatchObject({
-      branch: 'vouch/why-cache-1a2b3c4d',
+      branch: 'tarebox/why-cache-1a2b3c4d',
       pushedTurn: 2,
       pushedSha: 'abc123',
       publishError: null,
@@ -262,7 +262,7 @@ describe('publish state', () => {
     await recordPublishError(db, session.id, 'nope');
     expect((await getSession(db, session.id, DEFAULT_TENANT_ID))?.publishState).toBe('failed');
     await setPublishState(db, session.id, 'pushing', DEFAULT_TENANT_ID);
-    await recordPush(db, session.id, { branch: 'vouch/x-1', pushedTurn: 1, pushedSha: 'a' });
+    await recordPush(db, session.id, { branch: 'tarebox/x-1', pushedTurn: 1, pushedSha: 'a' });
     expect((await getSession(db, session.id, DEFAULT_TENANT_ID))?.publishState).toBe('pushing');
     await recordPullRequest(db, session.id, {
       prNumber: 3,

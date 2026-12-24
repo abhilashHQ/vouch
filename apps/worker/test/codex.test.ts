@@ -1,7 +1,7 @@
-import type { AgentEvent } from '@vouch/agent';
+import type { AgentEvent } from '@tarebox/agent';
 import { describe, expect, it } from 'vitest';
 import { codexEvents, codexPrompt, shellCommand, watchEdits } from '../src/codex.ts';
-import type { Sandbox } from '@vouch/sandbox';
+import type { Sandbox } from '@tarebox/sandbox';
 
 const feed = (lines: object[]) => {
   const events: AgentEvent[] = [];

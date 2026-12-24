@@ -1,7 +1,7 @@
-import type { Db } from '@vouch/db';
-import type { GitHubApp } from '@vouch/github';
-import type { LLMProvider, LLMScope } from '@vouch/llm';
-import type { LiveEntry, PublishJobData } from '@vouch/queue';
+import type { Db } from '@tarebox/db';
+import type { GitHubApp } from '@tarebox/github';
+import type { LLMProvider, LLMScope } from '@tarebox/llm';
+import type { LiveEntry, PublishJobData } from '@tarebox/queue';
 
 export type LiveReader = {
   read: (runId: string, after: string, blockMs: number) => Promise<LiveEntry[]>;

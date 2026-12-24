@@ -1,34 +1,22 @@
 import type { Metadata } from 'next';
-import { Geist_Mono, Instrument_Serif } from 'next/font/google';
+import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 
+const geist = Geist({ variable: '--font-geist', subsets: ['latin'] });
 const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
-const instrumentSerif = Instrument_Serif({
-  variable: '--font-instrument-serif',
-  subsets: ['latin'],
-  weight: '400',
-  style: 'italic',
-});
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://vouch-coding-agent.vercel.app'),
-  title: 'vouch: the coding agent that checks its own homework',
+  metadataBase: new URL('https://tarebox.vercel.app'),
+  title: 'Tarebox, the software engineer that proves its work',
   description:
-    'Point vouch at a GitHub repo. It works in a sealed gVisor sandbox, reruns your own tests with only its diff applied, and opens the PR.',
-  openGraph: { type: 'website', siteName: 'vouch', url: '/' },
+    'Give Tarebox a feature, a migration or a mess to clean up. It plans, builds in its own cloud sandbox, and brings back a pull request your tests have already passed.',
+  openGraph: { type: 'website', siteName: 'Tarebox', url: '/' },
   twitter: { card: 'summary_large_image' },
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en" className={`${geistMono.variable} ${instrumentSerif.variable}`}>
-      <head>
-        <link rel="preconnect" href="https://api.fontshare.com" crossOrigin="" />
-        <link
-          rel="stylesheet"
-          href="https://api.fontshare.com/v2/css?f[]=switzer@400,500,600&display=swap"
-        />
-      </head>
+    <html lang="en" className={`${geist.variable} ${geistMono.variable}`}>
       <body>{children}</body>
     </html>
   );

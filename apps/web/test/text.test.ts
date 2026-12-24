@@ -1,19 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { APP_NAME, withAppName } from '../lib/brand';
 import { numberLines, parseDiff } from '../lib/diff';
 import { millis, plainOutput } from '../lib/format';
-
-describe('withAppName', () => {
-  it('renames the product in check messages', () => {
-    expect(withAppName('.env holds secrets; ask vouch to remove it')).toBe(
-      `.env holds secrets; ask ${APP_NAME} to remove it`,
-    );
-  });
-
-  it("leaves the user's own paths alone", () => {
-    expect(withAppName('src/vouch/index.ts adds 4 MB')).toBe('src/vouch/index.ts adds 4 MB');
-  });
-});
 
 describe('diffs', () => {
   const diff = [

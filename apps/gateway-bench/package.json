@@ -1,5 +1,5 @@
 {
-  "name": "@vouch/gateway-bench",
+  "name": "@tarebox/gateway-bench",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,14 +10,14 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@vouch/db": "workspace:*",
-    "@vouch/llm": "workspace:*",
-    "@vouch/stats": "workspace:*",
+    "@tarebox/db": "workspace:*",
+    "@tarebox/llm": "workspace:*",
+    "@tarebox/stats": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@vouch/eslint-config": "workspace:*",
-    "@vouch/tsconfig": "workspace:*",
+    "@tarebox/eslint-config": "workspace:*",
+    "@tarebox/tsconfig": "workspace:*",
     "@types/node": "^22.20.5",
     "eslint": "^10.13.0",
     "typescript": "~6.0.3",

@@ -1,10 +1,10 @@
-# @vouch/eslint-config
+# @tarebox/eslint-config
 
 Shared ESLint flat config for TypeScript packages: `typescript-eslint` with type-aware rules.
 
 ```js
 // eslint.config.js
-import config from '@vouch/eslint-config';
+import config from '@tarebox/eslint-config';
 
 export default config;
 ```

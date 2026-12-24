@@ -8,11 +8,11 @@ import {
   getRunForTenant,
   getSession,
   recordPullRequest,
-} from '@vouch/db';
-import { claimRun, reset, testDb, type TestDb } from '@vouch/db/testing';
+} from '@tarebox/db';
+import { claimRun, reset, testDb, type TestDb } from '@tarebox/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createMockProvider } from '@vouch/llm';
-import type { PublishJobData } from '@vouch/queue';
+import { createMockProvider } from '@tarebox/llm';
+import type { PublishJobData } from '@tarebox/queue';
 import { createApp } from '../src/app.ts';
 import { fakeLive } from './fake-live.ts';
 

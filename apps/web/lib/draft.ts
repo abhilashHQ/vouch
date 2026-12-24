@@ -3,7 +3,7 @@ export type SavedDraft = { runId: string; text: string; draft?: string };
 
 type Result = { message?: string; error?: string };
 
-const storageKey = (sessionId: string) => `vouch.draft.${sessionId}`;
+const storageKey = (sessionId: string) => `tarebox.draft.${sessionId}`;
 const listeners = new Set<() => void>();
 const inFlight = new Map<string, Promise<string | null>>();
 /** Holds the drafts when the browser won't store them. */

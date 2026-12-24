@@ -7,9 +7,9 @@ import {
   createRun,
   createApiKey,
   DEFAULT_TENANT_ID,
-} from '@vouch/db';
-import { claimRun, reset, testDb, type TestDb } from '@vouch/db/testing';
-import type { LiveMessage } from '@vouch/queue';
+} from '@tarebox/db';
+import { claimRun, reset, testDb, type TestDb } from '@tarebox/db/testing';
+import type { LiveMessage } from '@tarebox/queue';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { fakeLive } from './fake-live.ts';

@@ -1,15 +1,10 @@
 const base =
   'inline-flex shrink-0 items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-colors disabled:pointer-events-none aria-disabled:cursor-default aria-disabled:opacity-60 [&_svg]:shrink-0';
-const landing =
-  'outline-none focus-visible:ring-2 focus-visible:ring-line-strong disabled:opacity-45';
 const off = 'disabled:bg-hover disabled:text-faint disabled:ring-0';
 
 const variants = {
   brand: `bg-brand text-white hover:bg-brand/90 ${off}`,
   secondary: `bg-surface text-fg ring-1 ring-line-strong ring-inset hover:bg-hover ${off}`,
-  // The landing page's buttons. They go with it.
-  primary: `bg-fg text-bg hover:bg-fg/85 ${landing}`,
-  outline: `border border-line bg-bg text-fg hover:bg-hover ${landing}`,
 } as const;
 
 const sizes = {
@@ -19,10 +14,7 @@ const sizes = {
   xl: 'h-10 rounded-lg px-4 text-sm',
 } as const;
 
-export function button(
-  variant: keyof typeof variants = 'primary',
-  size: keyof typeof sizes = 'md',
-): string {
+export function button(variant: keyof typeof variants, size: keyof typeof sizes = 'md'): string {
   return `${base} ${variants[variant]} ${sizes[size]}`;
 }
 

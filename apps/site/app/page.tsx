@@ -1,559 +1,500 @@
 import {
+  ArrowRight,
   ArrowUpRight,
-  Database,
   FileDiff,
-  FlaskConical,
-  FolderGit2,
   GitPullRequest,
-  ListOrdered,
-  type LucideIcon,
-  Play,
-  Route,
-  Server,
-  ShieldCheck,
+  KeyRound,
+  Terminal,
 } from 'lucide-react';
-import Image, { type StaticImageData } from 'next/image';
-import { Fragment, type ReactNode } from 'react';
-import done from '@/assets/mascot/done.webp';
-import failed from '@/assets/mascot/failed.webp';
-import hero from '@/assets/mascot/hero.webp';
-import idleHead from '@/assets/mascot/idle-head.webp';
-import idle from '@/assets/mascot/idle.webp';
-import waiting from '@/assets/mascot/waiting.webp';
-import working from '@/assets/mascot/working.webp';
-import { Motion } from '@/components/motion';
-import { Nav } from '@/components/nav';
-import { ADR_0018, ADR_0019, ADRS, ARCHITECTURE, EVALS, LINKS, REPO } from '@/lib/links';
+import type { ReactNode } from 'react';
+import { BrandLogo, type LogoName } from '@/components/brand-logo';
+import { CleanRun } from '@/components/clean-run';
+import { DiffSquares, DiffStat } from '@/components/diff-stat';
+import { Jobs } from '@/components/jobs';
+import { Lanes } from '@/components/lanes';
+import { Mark } from '@/components/mark';
+import { Modes } from '@/components/modes';
+import { Rig } from '@/components/rig';
+import { Stage } from '@/components/stage';
+import { SteelPlate } from '@/components/steel-plate';
+import { Weigh } from '@/components/weigh';
+import {
+  ARCHITECTURE,
+  DECISIONS,
+  JENKINS_ISSUE,
+  JENKINS_PR,
+  LICENSE,
+  REPO,
+  RUN_IT,
+  SECTIONS,
+} from '@/lib/links';
 
-const CHIPS: [LucideIcon, string][] = [
-  [ShieldCheck, 'gVisor sandbox'],
-  [FlaskConical, 'your tests, clean rerun'],
-  [FileDiff, 'a diff you can read'],
-  [GitPullRequest, 'a real PR on GitHub'],
+const PROVIDERS: [LogoName, string][] = [
+  ['github', 'GitHub'],
+  ['anthropic', 'Anthropic'],
+  ['openai', 'OpenAI'],
+  ['gemini', 'Gemini'],
+  ['openrouter', 'OpenRouter'],
+  ['codex', 'Codex'],
+];
+const KEPT = [
+  'create.ts',
+  'accept.ts',
+  'teams.ts',
+  '0043.sql',
+  'invite-form.tsx',
+  'invites.test.ts',
+];
+const LEFT = ['debug.log', 'tmp-seed.ts', 'node_modules', '.cache', 'notes.txt', 'test.db'];
+const DRILLS = [
+  ['140 of 140', 'turns finished in an AWS spot interruption drill'],
+  ['33 kills', 'across 12 turns in a chaos test, and all 12 came out correct'],
+  ['100%', 'of turns survived a model outage, against 29 to 32% without the gateway'],
+  ['$0.0003', 'infrastructure cost per turn, before model spend'],
+];
+const JENKINS = [
+  ['2 files', 'changed, 30 lines added and 2 removed'],
+  ['2 new tests', 'that fail on the old code and pass on the new'],
+  ['530 of 530', 'frontend tests passing on a clean copy'],
+];
+const DETAILS: [string, ReactNode][] = [
+  [
+    'Isolation',
+    'gVisor, with all Linux capabilities dropped and limits on memory, disk and processes',
+  ],
+  ['Network', 'On while dependencies install, then cut'],
+  ['GitHub access', 'Short-lived tokens scoped to one repo, never sent to the sandbox'],
+  ['Model keys', 'Held by a gateway, never on a sandbox host'],
+  [
+    'Codex',
+    'The exception. It runs inside the sandbox, so your login and the network are there while it works, and both are gone before the tests run',
+  ],
 ];
 
-type Token = string | LucideIcon | { serif: string };
-
-const SENTENCE: Token[] = [
-  'You hand it a repo',
-  FolderGit2,
-  'and a task. It seals itself in a box',
-  ShieldCheck,
-  ', writes the diff',
-  FileDiff,
-  ', then reruns your own tests',
-  FlaskConical,
-  'on a clean copy with only that diff. Green? It opens the PR',
-  GitPullRequest,
-  '. Red? It tells you, and nothing ships.',
-  { serif: 'Receipts' },
-  'or it didn’t happen.',
-];
-
-const STEPS: { icon: LucideIcon; title: string; body: string; ink?: boolean }[] = [
-  {
-    icon: FolderGit2,
-    title: 'Clone the repo',
-    body: 'Any repo the vouch GitHub App is installed on. Dependencies install, then the network is cut. It reads before it touches.',
-  },
-  {
-    icon: FileDiff,
-    title: 'Write the diff',
-    body: 'Small on purpose. Every line shows up in the changes panel before anything ships.',
-  },
-  {
-    icon: FlaskConical,
-    title: 'Rerun your tests',
-    body: 'Fresh box, your test command, only the diff applied. If it only passes on its own copy, it doesn’t count.',
-  },
-  {
-    icon: GitPullRequest,
-    title: 'Open the PR',
-    body: 'Hit Create PR and a GitHub App pushes the branch and opens it. Nothing publishes while tests fail. You still click merge.',
-    ink: true,
-  },
-];
-
-const MOODS: {
-  dot: string;
-  state: string;
-  img: StaticImageData;
-  alt: string;
-  title: string;
-  body: string;
-}[] = [
-  {
-    dot: 'idle',
-    state: 'idle',
-    img: idle,
-    alt: 'The builder cloud standing at ease, ready for a task',
-    title: 'Off the clock',
-    body: 'Tools down. Give it a task.',
-  },
-  {
-    dot: 'run',
-    state: 'working',
-    img: working,
-    alt: 'The builder cloud hard at work with its wrench',
-    title: 'On the job',
-    body: 'Reading, editing and running things inside the box.',
-  },
-  {
-    dot: 'wait',
-    state: 'needs you',
-    img: waiting,
-    alt: 'The builder cloud holding up a question mark sign',
-    title: 'Hand up',
-    body: 'In ask before acting, it stops before an edit or a command. Approve, allow for the turn, or deny.',
-  },
-  {
-    dot: 'ok',
-    state: 'verified',
-    img: done,
-    alt: 'The builder cloud cheering next to a green check',
-    title: 'Signed off',
-    body: 'Tests pass on a clean rerun. The PR is one click away.',
-  },
-  {
-    dot: 'bad',
-    state: 'failed',
-    img: failed,
-    alt: 'The builder cloud gray and rained on, next to a red cross',
-    title: 'Dented hat',
-    body: 'Tests still fail. It says so and shows you why.',
-  },
-];
-
-const STATS: {
-  look?: 'ink' | 'accent';
-  icon: LucideIcon;
-  adr: [string, string];
-  big: string;
-  unit: string;
-  title: string;
-  body: string;
-}[] = [
-  {
-    look: 'ink',
-    icon: ListOrdered,
-    adr: ['ADR 0018', ADR_0018],
-    big: '23-35',
-    unit: '×',
-    title: 'Lower p95 wait for a light tenant',
-    body: 'Start-time fair queueing against FIFO while a heavy tenant floods the fleet, at 0.98-0.99 utilization.',
-  },
-  {
-    icon: Route,
-    adr: ['ADR 0019', ADR_0019],
-    big: '100',
-    unit: '%',
-    title: 'Turns that survived an outage',
-    body: 'Gateway failover kept every turn alive through 120 s of 503s and 120 s fully down. Without the gateway, about 30% made it.',
-  },
-  {
-    icon: Server,
-    adr: ['ADR 0019', ADR_0019],
-    big: '0.06',
-    unit: 'pp',
-    title: 'Fair share drift across replicas',
-    body: 'Tenant shares of model calls moved at most 0.06 percentage points going from one gateway replica to two.',
-  },
-  {
-    look: 'accent',
-    icon: Database,
-    adr: ['ADR 0018', ADR_0018],
-    big: '<30',
-    unit: 'ms p99',
-    title: 'To claim a run from Postgres',
-    body: 'The fair queue lives in Postgres. Claims stayed under 30 ms p99 and cost no throughput.',
-  },
-];
-
-const FLOW: [LucideIcon, string][] = [
-  [FolderGit2, 'clone'],
-  [FileDiff, 'edit'],
-  [FlaskConical, 'verify'],
-  [GitPullRequest, 'pr'],
-];
-
-const PIPE: [LucideIcon, string, string][] = [
-  [ListOrdered, 'Run queue', 'fair share per tenant'],
-  [Database, 'Step journal', 'postgres, append only'],
-  [Server, 'Sandbox fleet', 'gVisor on spot'],
-  [Route, 'LLM gateway', 'failover and budgets'],
-];
-
-function Head({
-  eyebrow,
-  title,
-  soft,
-  children,
-}: {
-  eyebrow: string;
-  title: string;
-  soft: string;
-  children?: ReactNode;
-}) {
+function Head({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="sec-head">
-      <div>
-        <span className="eyebrow">{eyebrow}</span>
-        <h2 className="h1">
-          {title}
-          <br />
-          <span className="soft">{soft}</span>
-        </h2>
-      </div>
-      {children}
+    <div className="head">
+      <h2>{title}</h2>
+      <p className="lead">{children}</p>
     </div>
   );
 }
 
-type Unit =
-  | { kind: 'word'; text: string }
-  | { kind: 'serif'; text: string }
-  | { kind: 'icon'; Icon: LucideIcon };
-
-const UNITS: Unit[] = SENTENCE.flatMap((t): Unit[] => {
-  if (typeof t === 'string') return t.split(/\s+/).map((text) => ({ kind: 'word', text }));
-  if ('serif' in t) return [{ kind: 'serif', text: t.serif }];
-  return [{ kind: 'icon', Icon: t }];
-});
-
-function Reveal() {
+function Tile({
+  span,
+  title,
+  text,
+  look = '',
+  children,
+}: {
+  span: 4 | 5 | 7;
+  title: string;
+  text: string;
+  look?: string;
+  children: ReactNode;
+}) {
   return (
-    <p data-reveal>
-      {UNITS.map((u, n) => {
-        const gap = n > 0 && !(u.kind === 'word' && /^[.,]/.test(u.text)) ? ' ' : '';
-        if (u.kind === 'icon') {
-          return (
-            <span key={n}>
-              {gap}
-              <span data-u className="ico" aria-hidden>
-                <u.Icon />
-              </span>
-            </span>
-          );
-        }
-        return (
-          <span key={n}>
-            {gap}
-            <span data-u className={u.kind === 'serif' ? 'w serif' : 'w'}>
-              {u.text}
-            </span>
-          </span>
-        );
-      })}
-    </p>
+    <article className={`span-${span}`}>
+      <div className={`art ${look}`} aria-hidden>
+        {children}
+      </div>
+      <h3>{title}</h3>
+      <p>{text}</p>
+    </article>
+  );
+}
+
+function Dial() {
+  const ticks = Array.from({ length: 41 }, (_, i) => {
+    const angle = Math.PI * (1 - i / 40);
+    const at = (r: number) => [
+      (120 + Math.cos(angle) * r).toFixed(2),
+      (122 - Math.sin(angle) * r).toFixed(2),
+    ];
+    const [x1, y1] = at(i % 5 ? 92 : 84);
+    const [x2, y2] = at(102);
+    return <line key={i} {...{ x1, y1, x2, y2 }} className={i > 34 ? 'hot' : undefined} />;
+  });
+  return (
+    <svg viewBox="0 0 240 132">
+      {ticks}
+      <path d="M116 122 120 34 124 122Z" className="needle" />
+      <circle cx="120" cy="122" r="8" className="hub" />
+    </svg>
   );
 }
 
 export default function Landing() {
   return (
     <>
-      <Motion />
-      <Nav />
+      <nav className="top" aria-label="Main">
+        <div className="frame">
+          <a className="brand" href="#top">
+            <Mark size={22} />
+            Tarebox
+          </a>
+          <div className="links">
+            {SECTIONS.map((s) => (
+              <a key={s.href} href={s.href}>
+                {s.label}
+              </a>
+            ))}
+            <a href={ARCHITECTURE}>Docs</a>
+          </div>
+          <a className="btn pri" href={REPO}>
+            <BrandLogo name="github" />
+            Get the code
+          </a>
+        </div>
+      </nav>
 
-      <main id="top">
-        <section className="hero" aria-labelledby="hero-title">
-          <div className="wrap">
-            <a className="hero-tag" href={ADR_0019}>
-              <b>new</b>
-              <span>an LLM gateway with failover and budgets</span>
+      <main>
+        <header className="frame hero" id="top">
+          <h1>The software engineer that proves its work</h1>
+          <p className="lead">
+            Give Tarebox a feature, a migration or a mess to clean up. It plans, builds in its own
+            cloud sandbox, and brings back a pull request your tests have already passed.
+          </p>
+          <div className="actions">
+            <a className="btn pri lg" href={REPO}>
+              <BrandLogo name="github" />
+              Get the code
             </a>
-            <h1 className="display" id="hero-title">
-              <span className="line">
-                Point it at a repo
-                <span className="head-tile">
-                  <Image src={idleHead} alt="" width={80} height={80} priority />
-                </span>
-              </span>
-              <span className="line soft">
-                get a PR it’ll <span className="serif">vouch</span> for
-              </span>
-            </h1>
-            <p className="lead">
-              vouch is a coding agent that works in a sealed gVisor sandbox, reruns your repo’s own
-              tests on a clean copy with only its diff applied, then opens the PR. If the tests
-              fail, it says so. No “should work now”.
+            <a className="btn sec lg" href="#real">
+              See a real run
+            </a>
+          </div>
+          <Stage />
+          <div className="works">
+            <span className="muted">Works with</span>
+            {PROVIDERS.map(([logo, name]) => (
+              <div key={name}>
+                <i className="coin">
+                  <BrandLogo name={logo} size={24} />
+                </i>
+                <b>{name}</b>
+              </div>
+            ))}
+          </div>
+        </header>
+
+        <section id="work">
+          <div className="frame">
+            <Head title="Hand over the whole job">
+              Describe what you want the way you’d tell a teammate. Pick a weight to see an example.
+            </Head>
+            <Jobs />
+          </div>
+        </section>
+
+        <section>
+          <div className="frame">
+            <Head title="Keep several jobs moving">
+              Every chat has its own sandbox, so they don’t trip over each other. One that’s waiting
+              on you frees its worker until you answer.
+            </Head>
+            <Lanes />
+          </div>
+        </section>
+
+        <section>
+          <div className="frame">
+            <Modes />
+          </div>
+        </section>
+
+        <section id="how">
+          <div className="frame">
+            <Head title="Every change gets tested twice">
+              Leftover files and half-installed packages can make broken code look fine. So the run
+              that counts happens in a sandbox the agent has never touched.
+            </Head>
+            <div className="pass">
+              <div className="box">
+                <header>
+                  <Terminal size={16} className="faint" />
+                  Agent sandbox
+                </header>
+                <div className="junk mono" aria-hidden>
+                  {KEPT.map((f) => (
+                    <span key={f} className="keep">
+                      {f}
+                    </span>
+                  ))}
+                  {LEFT.map((f) => (
+                    <span key={f}>{f}</span>
+                  ))}
+                </div>
+                <p className="cap">
+                  <b>It builds here</b>
+                  It can make a mess. None of it carries over.
+                </p>
+              </div>
+              <div className="through">
+                <ArrowRight size={16} />
+                <div className="slip">
+                  <FileDiff size={16} />
+                  <b>Diff</b>
+                  <DiffStat add={54} del={1} />
+                </div>
+                <ArrowRight size={16} />
+                <p className="cap">
+                  <b>Only the diff leaves</b>
+                  Checked for secrets, workflow edits and rewritten tests.
+                </p>
+              </div>
+              <CleanRun />
+            </div>
+            <p className="note">
+              If no clean copy of your dependencies is ready yet, the tests run in the agent’s
+              sandbox and the result says so.
             </p>
-            <ul className="chips">
-              {CHIPS.map(([Icon, label]) => (
-                <li key={label} className="chip">
-                  <span className="tile">
-                    <Icon size={14} aria-hidden />
-                  </span>
-                  {label}
-                </li>
-              ))}
-            </ul>
-            <div className="ctas">
-              <a className="btn ink lg" href={REPO}>
-                Read the code
-                <span className="knob">
-                  <ArrowUpRight size={14} aria-hidden />
-                </span>
-              </a>
-              <a className="btn white lg" href="#how">
-                <span className="knob lead-knob">
-                  <Play size={14} aria-hidden />
-                </span>
-                See how it works
-              </a>
-            </div>
-            <p className="fine">The code is public on GitHub. Run it yourself.</p>
-          </div>
-          <div className="hero-stage">
-            <div className="float-card a" aria-hidden>
-              <span className="tile sq md">
-                <FlaskConical size={16} />
-              </span>
-              <div>
-                <b>13 of 13 pass</b>
-                <span>rerun with only the diff</span>
-              </div>
-            </div>
-            <div className="float-card b" aria-hidden>
-              <span className="tile sq md ink">
-                <GitPullRequest size={16} />
-              </span>
-              <div>
-                <b>PR #42 opened</b>
-                <span>fix: limiter never resets</span>
-              </div>
-            </div>
-            <div className="float-card c" aria-hidden>
-              <span className="tile sq md gray">
-                <ShieldCheck size={16} />
-              </span>
-              <div>
-                <b>Sealed box</b>
-                <span>network cut after install</span>
-              </div>
-            </div>
-            <div className="float-card d" aria-hidden>
-              <span className="tile sq md gray">
-                <FileDiff size={16} />
-              </span>
-              <div>
-                <b>
-                  <span className="plus">+18</span> <span className="minus">−4</span>
-                </b>
-                <span>3 files, all readable</span>
-              </div>
-            </div>
-            <Image
-              className="hero-mascot"
-              src={hero}
-              alt="The vouch builder cloud in its hard hat, holding a wrench and a code bracket"
-              width={440}
-              height={440}
-              sizes="(max-width: 600px) 280px, (max-width: 860px) 340px, 440px"
-              priority
-            />
-            <span className="stage-note mono">
-              sample run<span className="hide-sm">, drawn for this page</span>
-            </span>
           </div>
         </section>
 
-        <section className="reveal sec" id="how" aria-label="How it works">
-          <div className="wrap">
-            <span className="eyebrow">How it works</span>
-            <Reveal />
+        <section>
+          <div className="frame">
+            <Head title="Try to sneak something past it">
+              The diff has to balance before a pull request can open. Go ahead, slip in something it
+              shouldn’t have.
+            </Head>
+            <Weigh />
           </div>
         </section>
 
-        <section className="sec flush" aria-labelledby="steps-title">
-          <div className="wrap">
-            <div className="sec-head">
-              <div>
-                <span className="eyebrow">One run</span>
-                <h2 className="h1" id="steps-title">
-                  Four steps.
-                  <br />
-                  <span className="soft">None of them skippable.</span>
-                </h2>
-              </div>
+        <section id="real">
+          <div className="frame columns">
+            <div className="side">
+              <h2>It fixed a real Jenkins bug</h2>
               <p className="lead">
-                The agent works in one gVisor sandbox and the check runs in a fresh one. What comes
-                out is a diff and a test result.
+                I gave it an open issue from the Jenkins pipeline graph plugin. When a build failed,
+                the page jumped to an early failure that had been ignored, and hid the one that
+                mattered.
+              </p>
+              <div className="actions">
+                <a className="btn pri lg" href={JENKINS_PR}>
+                  <GitPullRequest size={16} />
+                  Read the pull request
+                </a>
+              </div>
+            </div>
+            <div className="main">
+              <dl className="facts">
+                {JENKINS.map(([figure, label]) => (
+                  <div key={figure}>
+                    <dt>{figure}</dt>
+                    <dd>{label}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="note">
+                The pull request is on my fork and hasn’t been sent to the Jenkins project.{' '}
+                <a href={JENKINS_ISSUE}>Read the original issue</a>
               </p>
             </div>
-            <ol className="pipeline">
-              {STEPS.map(({ icon: Icon, title, body, ink }, n) => (
-                <li key={title} className="step-card rise">
-                  <div className="num">
-                    <span className={`tile sq lg${ink ? ' ink' : ''}`}>
-                      <Icon size={20} aria-hidden />
-                    </span>
-                    <span>0{n + 1}</span>
-                  </div>
-                  <h3 className="h3">{title}</h3>
-                  <p>{body}</p>
-                </li>
-              ))}
-            </ol>
           </div>
         </section>
 
-        <section className="sec flush" id="moods" aria-label="The mascot">
-          <div className="wrap">
-            <div className="moods-card rise on-dark">
-              <Head eyebrow="The mascot" title="One builder cloud." soft="Five moods.">
-                <p className="lead">
-                  Hard hat on, wrench in hand. It sits in the chat header and wears the current
-                  run’s mood, so you can tell what it’s doing at a glance.
-                </p>
-              </Head>
-              <ul className="moods">
-                {MOODS.map((m) => (
-                  <li key={m.state} className="mood">
-                    <div className="state">
-                      <i className={`st ${m.dot}`} aria-hidden />
-                      {m.state}
-                    </div>
-                    <div className="art">
-                      <Image src={m.img} alt={m.alt} width={200} height={200} sizes="200px" />
-                    </div>
-                    <h3 className="h3">{m.title}</h3>
-                    <p>{m.body}</p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="moods-bar rise">
-              <span>It never pretends a red run is green.</span>
-              <span className="flow">
-                {FLOW.map(([Icon, label], n) => (
-                  <Fragment key={label}>
-                    {n > 0 && <span aria-hidden>→</span>}
-                    <b>
-                      <Icon size={14} aria-hidden />
-                      {label}
-                    </b>
-                  </Fragment>
-                ))}
-              </span>
-            </div>
-          </div>
-        </section>
-
-        <section className="sec flush" id="numbers" aria-label="Under the hood">
-          <div className="wrap">
-            <Head eyebrow="Under the hood" title="The boring parts," soft="measured.">
-              <a className="adr-link" href={ADRS}>
-                Read the decision records
-                <ArrowUpRight size={14} aria-hidden />
-              </a>
-            </Head>
-            <ul className="num-grid">
-              {STATS.map(({ look, icon: Icon, adr, big, unit, title, body }) => (
-                <li key={title} className={`stat rise${look ? ` ${look}` : ''}`}>
-                  <div className="stat-top">
-                    <span className="tile sq md">
-                      <Icon size={16} aria-hidden />
-                    </span>
-                    <a className="tag" href={adr[1]}>
-                      {adr[0]}
-                    </a>
-                  </div>
-                  <div className="big">
-                    {big}
-                    <small>{unit}</small>
-                  </div>
-                  <h3 className="h3">{title}</h3>
-                  <p>{body}</p>
-                </li>
+        <section className="dark">
+          <div className="frame">
+            <Rig />
+            <dl className="stats">
+              {DRILLS.map(([figure, label]) => (
+                <div key={figure}>
+                  <dt>{figure}</dt>
+                  <dd>{label}</dd>
+                </div>
               ))}
-            </ul>
-            <p className="fineprint">
-              Measured on GitHub Actions with a mock model and a fake upstream, three seeds per arm.
-              The bars that were missed are written up in the same ADRs.
+            </dl>
+            <p className="note">
+              Measured with a scripted mock model and a fake model provider, so these numbers cover
+              the system alone. <a href={DECISIONS}>Read how each one was run</a>
             </p>
-            <div className="arch rise">
-              <h3 className="h2">
-                One run, end to end. <span className="soft">Just plumbing.</span>
-              </h3>
-              <ol className="pipe">
-                {PIPE.map(([Icon, name, detail], n) => (
-                  <li key={name}>
-                    {n > 0 && (
-                      <span className="to" aria-hidden>
-                        →
-                      </span>
-                    )}
-                    <div className="node">
-                      <span className="tile sq md ink">
-                        <Icon size={16} aria-hidden />
-                      </span>
-                      <div>
-                        <b>{name}</b>
-                        <span>{detail}</span>
+          </div>
+        </section>
+
+        <section>
+          <div className="frame">
+            <Head title="The parts around the code">
+              Writing it is half the job. This is what keeps the other half tidy.
+            </Head>
+            <div className="bento">
+              <Tile
+                span={7}
+                title="Ends in a normal pull request"
+                text="It lands in GitHub like anyone else’s, so your reviews and CI still apply."
+              >
+                <div className="pull">
+                  <header>
+                    <BrandLogo name="github" size={20} />
+                    <span className="muted">acme/storefront</span>
+                  </header>
+                  <b>
+                    Add team invites with links that expire in 7 days{' '}
+                    <span className="muted">#128</span>
+                  </b>
+                  <div className="state">
+                    <span className="open">
+                      <GitPullRequest size={12} />
+                      Open
+                    </span>
+                    <span className="muted">
+                      into <span className="mono">main</span> from{' '}
+                      <span className="mono">tarebox/team-invites-4f2a91</span>
+                    </span>
+                  </div>
+                  <footer>
+                    <span>1 commit</span>
+                    <span>6 files</span>
+                    <DiffSquares add={54} del={1} />
+                    <DiffStat add={54} del={1} />
+                  </footer>
+                </div>
+              </Tile>
+              <Tile
+                span={5}
+                look="message"
+                title="Writes the commit, you get the last word"
+                text="Change the draft or throw it out."
+              >
+                <span className="muted">Commit message</span>
+                <p>
+                  <s>Update teams files</s>
+                </p>
+                <p>
+                  Add team invites with links that expire in 7 days
+                  <i className="caret" />
+                </p>
+              </Tile>
+              <Tile
+                span={4}
+                look="follow"
+                title="Remembers the job"
+                text="Follow-ups build on the changes it already made."
+              >
+                <p className="say">Add team invites</p>
+                <p className="say">Make them expire in 3 days</p>
+                <p className="say">Now let admins resend one</p>
+              </Tile>
+              <Tile
+                span={4}
+                look="dial"
+                title="Stays on budget"
+                text="Set a daily cap on model spend, and the gateway checks it before every call."
+              >
+                <Dial />
+              </Tile>
+              <Tile
+                span={4}
+                look="plate"
+                title="Yours to run"
+                text="Read the source, change it, host it yourself."
+              >
+                <SteelPlate />
+                <div>
+                  <b>MIT</b>
+                  <span>Licensed</span>
+                </div>
+              </Tile>
+            </div>
+          </div>
+        </section>
+
+        <section id="security">
+          <div className="frame columns">
+            <div className="side">
+              <h2>Your code runs in a locked box</h2>
+              <p className="lead">Untrusted code only ever runs inside the sandbox.</p>
+              <div className="nest" aria-hidden>
+                <div className="keys">
+                  <span>
+                    <KeyRound size={16} />
+                    GitHub token
+                  </span>
+                  <span>
+                    <KeyRound size={16} />
+                    Model keys
+                  </span>
+                </div>
+                <div className="ring">
+                  gVisor
+                  <div className="ring">
+                    No Linux capabilities
+                    <div className="ring">
+                      No network after install
+                      <div className="core">
+                        <Terminal size={16} />
+                        Agent’s code
                       </div>
                     </div>
-                  </li>
-                ))}
-              </ol>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <dl className="main details">
+              {DETAILS.map(([term, text]) => (
+                <div key={term}>
+                  <dt>{term}</dt>
+                  <dd>{text}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
+        <section>
+          <div className="frame">
+            <div className="last">
+              <SteelPlate />
+              <div className="brief">
+                <h2>What have you been putting off?</h2>
+                <p className="lead">
+                  Tarebox is open source. Run it on your own machine, with your own model.
+                </p>
+                <div className="actions">
+                  <a className="btn pri lg" href={REPO}>
+                    <BrandLogo name="github" />
+                    Get the code
+                  </a>
+                  <a className="btn sec lg" href={RUN_IT}>
+                    Read the setup steps
+                    <ArrowUpRight size={16} />
+                  </a>
+                </div>
+              </div>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="footer">
-        <div className="wrap">
-          <div className="foot-cta">
-            <div className="left">
-              <Image src={done} alt="" width={120} height={120} sizes="120px" />
-              <h2 className="h1">
-                Stop merging vibes.
-                <br />
-                <span className="soft">
-                  Merge <span className="serif">receipts.</span>
-                </span>
-              </h2>
-            </div>
-            <a className="btn white lg" href={REPO}>
-              Read the code
-              <span className="knob">
-                <ArrowUpRight size={14} aria-hidden />
-              </span>
-            </a>
-          </div>
-          <div className="foot-links">
+      <footer className="bottom">
+        <div className="frame">
+          <div className="map">
             <div className="about">
-              <h3>vouch</h3>
-              <p>
-                Built by a CS student who got tired of agents saying “all tests pass” when they very
-                much did not.
-              </p>
+              <span className="brand">
+                <Mark size={22} />
+                Tarebox
+              </span>
+              <p>Built by a CS student in Hyderabad.</p>
             </div>
             <nav aria-label="Product">
-              <h3>Product</h3>
-              {LINKS.map((l) => (
-                <a key={l.href} href={l.href}>
-                  {l.label}
+              <b>Product</b>
+              {SECTIONS.map((s) => (
+                <a key={s.href} href={s.href}>
+                  {s.label}
                 </a>
               ))}
             </nav>
-            <nav aria-label="Nerd stuff">
-              <h3>Nerd stuff</h3>
-              <a href={ARCHITECTURE}>Architecture</a>
-              <a href={ADRS}>Decision records</a>
-              <a href={EVALS}>Evals</a>
-            </nav>
-            <nav aria-label="Elsewhere">
-              <h3>Elsewhere</h3>
+            <nav aria-label="Source">
+              <b>Source</b>
               <a href={REPO}>GitHub</a>
-              <a href={`${REPO}/issues`}>Issues</a>
+              <a href={ARCHITECTURE}>Architecture</a>
+              <a href={DECISIONS}>Decisions</a>
+              <a href={LICENSE}>MIT license</a>
             </nav>
           </div>
-          <div className="wordmark" aria-hidden>
-            vouch
-          </div>
-          <div className="foot-base">
-            <span>© 2026 vouch. The builder is knitted, the code is not.</span>
-            <span>Made in Hyderabad, mostly at 2am.</span>
+          <div className="word" aria-hidden>
+            Tarebox
           </div>
         </div>
       </footer>

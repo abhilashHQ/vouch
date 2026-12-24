@@ -1,4 +1,4 @@
-# @vouch/queue
+# @tarebox/queue
 
 Redis transport between the API and the workers: the BullMQ `publish` queue, a live stream per
 run that carries its progress as it happens, worker liveness and fleet drain flags. Runs
@@ -6,7 +6,7 @@ themselves are not queued here: workers claim them from Postgres (ADR 0018), whi
 everything durable about a run.
 
 ```ts
-import { createPublishQueue, createRedis, enqueuePublish } from '@vouch/queue';
+import { createPublishQueue, createRedis, enqueuePublish } from '@tarebox/queue';
 
 const redis = createRedis(); // REDIS_URL
 const queue = createPublishQueue(redis);
@@ -26,7 +26,7 @@ outcome lives on the session (`publish_state`, `publish_error`), not on the job.
 
 ## Live stream
 
-While a run executes, the worker appends to a Redis Stream, `pullo:live:<runId>`, so the chat can
+While a run executes, the worker appends to a Redis Stream, `tarebox:live:<runId>`, so the chat can
 show each step the moment it happens instead of polling the database.
 
 ```ts
@@ -62,5 +62,5 @@ const entries = await readLive(reader, runId, '0', 5000); // blocks up to 5 s fo
 
 ```bash
 docker compose -f infra/compose.yml up -d redis
-pnpm --filter @vouch/queue test:integration   # real Redis at REDIS_URL
+pnpm --filter @tarebox/queue test:integration   # real Redis at REDIS_URL
 ```

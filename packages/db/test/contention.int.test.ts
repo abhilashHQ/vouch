@@ -20,8 +20,9 @@ import {
 } from '../src/index.ts';
 
 // Real Postgres, many connections: what PGlite's single connection can't show.
-const ADMIN = process.env.VOUCH_TEST_PG_URL ?? 'postgresql://vouch:vouch@localhost:5433/vouch';
-const NAME = 'vouch_contention';
+const ADMIN =
+  process.env.TAREBOX_TEST_PG_URL ?? 'postgresql://tarebox:tarebox@localhost:5433/tarebox';
+const NAME = 'tarebox_contention';
 const url = Object.assign(new URL(ADMIN), { pathname: `/${NAME}` }).href;
 
 let db: Db;

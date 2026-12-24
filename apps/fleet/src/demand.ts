@@ -1,4 +1,4 @@
-import { leaseSplitSql } from '@vouch/db';
+import { leaseSplitSql } from '@tarebox/db';
 
 export type TenantDemand = {
   arrivalRatePerS: number;

@@ -5,8 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { DEFAULT_TENANT_ID } from '@vouch/db';
-import { createRedis } from '@vouch/queue';
+import { DEFAULT_TENANT_ID } from '@tarebox/db';
+import { createRedis } from '@tarebox/queue';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 export const WORKER_DIR = join(here, '..', '..');
@@ -15,7 +15,7 @@ const API_DIR = join(REPO_ROOT, 'apps', 'api');
 const FIXTURE = join(REPO_ROOT, 'packages', 'agent', 'fixtures', 'add-bug');
 
 /** One throwaway Postgres for every bench tool, so they never touch the dev database. */
-const PG = 'vouch-bench-pg';
+const PG = 'tarebox-bench-pg';
 const PG_PORT = 5433;
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -104,7 +104,7 @@ export function parseLoadOptions(argv: string[]) {
       mode: 'external' as const,
       apiUrl,
       dbUrl,
-      repoUrl: args['repo-url'] ?? 'file:///srv/vouch/fixture.git',
+      repoUrl: args['repo-url'] ?? 'file:///srv/tarebox/fixture.git',
       slots,
     };
   }
@@ -171,29 +171,29 @@ export async function prepareBench(opts: {
       '-p',
       `${PG_PORT}:5432`,
       '-e',
-      'POSTGRES_USER=vouch',
+      'POSTGRES_USER=tarebox',
       '-e',
-      'POSTGRES_PASSWORD=vouch',
+      'POSTGRES_PASSWORD=tarebox',
       '-e',
-      'POSTGRES_DB=vouch',
+      'POSTGRES_DB=tarebox',
       'postgres:17-alpine',
     );
   }
   docker('start', PG);
   for (let i = 0; i < 30; i++) {
     try {
-      docker('exec', PG, 'pg_isready', '-h', '127.0.0.1', '-U', 'vouch');
+      docker('exec', PG, 'pg_isready', '-h', '127.0.0.1', '-U', 'tarebox');
       break;
     } catch {
       await sleep(1000);
     }
   }
-  const psql = (sql: string, db = 'vouch') =>
-    docker('exec', PG, 'psql', '-U', 'vouch', '-d', db, '-tAc', sql);
+  const psql = (sql: string, db = 'tarebox') =>
+    docker('exec', PG, 'psql', '-U', 'tarebox', '-d', db, '-tAc', sql);
   if (!psql(`select 1 from pg_database where datname = '${opts.name}'`).trim()) {
     psql(`create database ${opts.name}`);
   }
-  const dbUrl = `postgresql://vouch:vouch@localhost:${PG_PORT}/${opts.name}`;
+  const dbUrl = `postgresql://tarebox:tarebox@localhost:${PG_PORT}/${opts.name}`;
   execFileSync(process.execPath, [join(REPO_ROOT, 'packages', 'db', 'src', 'migrate.ts')], {
     env: { ...process.env, DATABASE_URL_UNPOOLED: dbUrl },
     stdio: 'inherit',
@@ -214,7 +214,7 @@ export async function prepareBench(opts: {
   await redis.flushdb();
   await redis.quit();
 
-  const work = await mkdtemp(join(tmpdir(), `vouch-${opts.name}-`));
+  const work = await mkdtemp(join(tmpdir(), `tarebox-${opts.name}-`));
   const origin = join(work, 'origin');
   await cp(FIXTURE, origin, { recursive: true });
   const git = (...a: string[]) =>
@@ -257,7 +257,7 @@ export function spawnWorker(
 ): Proc {
   return launch(bench, id, join(WORKER_DIR, 'src', 'main.ts'), {
     WORKER_ID: id,
-    OTEL_SERVICE_NAME: 'vouch-worker',
+    OTEL_SERVICE_NAME: 'tarebox-worker',
     WORKER_CONCURRENCY: String(opts.concurrency),
     LLM_PROVIDER: 'mock',
     LLM_MODEL: 'mock',
@@ -277,7 +277,7 @@ export function spawnWorker(
 export async function spawnApi(bench: Bench, port: number): Promise<Proc & { url: string }> {
   const proc = launch(bench, 'api', join(API_DIR, 'src', 'server.ts'), {
     PORT: String(port),
-    OTEL_SERVICE_NAME: 'vouch-api',
+    OTEL_SERVICE_NAME: 'tarebox-api',
     LLM_PROVIDER: 'mock',
   });
   const url = `http://localhost:${port}`;
@@ -300,9 +300,9 @@ export const sandboxes = (): { id: string; owner: string }[] =>
     'ps',
     '-a',
     '--filter',
-    'label=pullo.sandbox=1',
+    'label=tarebox.sandbox=1',
     '--format',
-    '{{.ID}} {{.Label "pullo.owner"}}',
+    '{{.ID}} {{.Label "tarebox.owner"}}',
   )
     .split('\n')
     .filter(Boolean)

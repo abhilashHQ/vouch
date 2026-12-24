@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { PROVIDERS, type ProviderId } from '@/lib/types';
 import { BrandLogo } from './brand-logo';
 
-type Config = { engine?: 'vouch' | 'codex'; provider?: string; model?: string };
+type Config = { engine?: 'tarebox' | 'codex'; provider?: string; model?: string };
 
 /** The model in use, as a link to the one place it can be changed. */
 export function ModelLink({ config }: { config: Config }) {

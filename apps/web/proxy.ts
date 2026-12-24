@@ -6,9 +6,10 @@ export async function proxy(request: NextRequest) {
     request.cookies.get(SESSION_COOKIE)?.value,
     sessionKey(process.env.SESSION_SECRET),
   );
-  const home = request.nextUrl.pathname === '/';
-  if (ok) return home ? NextResponse.redirect(new URL('/chat', request.url)) : NextResponse.next();
-  if (home) return NextResponse.next();
+  if (request.nextUrl.pathname === '/') {
+    return NextResponse.redirect(new URL(ok ? '/chat' : '/login', request.url));
+  }
+  if (ok) return NextResponse.next();
   if (request.nextUrl.pathname.startsWith('/api/')) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }

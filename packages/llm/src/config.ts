@@ -28,7 +28,7 @@ const OPENAI_COMPATIBLE: Record<
   openrouter: {
     baseURL: 'https://openrouter.ai/api/v1',
     keyEnv: 'OPENROUTER_API_KEY',
-    headers: { 'X-Title': 'vouch' },
+    headers: { 'X-Title': 'tarebox' },
   },
 };
 

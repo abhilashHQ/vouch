@@ -4,15 +4,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DEFAULT_TENANT_ID, bindInstallation, createTenant } from '@vouch/db';
-import { testDb, type TestDb } from '@vouch/db/testing';
-import { NotInstalledError } from '@vouch/github';
+import { DEFAULT_TENANT_ID, bindInstallation, createTenant } from '@tarebox/db';
+import { testDb, type TestDb } from '@tarebox/db/testing';
+import { NotInstalledError } from '@tarebox/github';
 import { CloneError, cloneRepo, remoteHead, repoToken } from '../src/clone.ts';
 
 let origin: string;
 
 beforeAll(async () => {
-  origin = await mkdtemp(join(tmpdir(), 'vouch-origin-'));
+  origin = await mkdtemp(join(tmpdir(), 'tarebox-origin-'));
   await writeFile(join(origin, 'hello.txt'), 'hi\n');
   const git = (...args: string[]) =>
     execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: origin });

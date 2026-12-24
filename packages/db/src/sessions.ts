@@ -1,4 +1,4 @@
-import { blocking } from '@vouch/checks';
+import { blocking } from '@tarebox/checks';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { checkAdmission, notifyRunsReady } from './scheduling.ts';
 import { commits, DEFAULT_TENANT_ID, runs, sessions } from './schema.ts';

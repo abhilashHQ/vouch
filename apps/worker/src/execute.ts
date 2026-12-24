@@ -6,8 +6,8 @@ import {
   type AgentEvent,
   type AgentResult,
   type JournalEntry,
-} from '@vouch/agent';
-import { checkDiff } from '@vouch/checks';
+} from '@tarebox/agent';
+import { checkDiff } from '@tarebox/checks';
 import {
   abandonRun,
   appendJournal,
@@ -22,11 +22,11 @@ import {
   type PhaseTiming,
   type NewRunEvent,
   type Run,
-} from '@vouch/db';
-import { emptyUsage, LLMError, withRetry, type RetryInfo } from '@vouch/llm';
-import type { LiveMessage, LivePhase } from '@vouch/queue';
-import { contextFrom, meters, withSpan } from '@vouch/telemetry';
-import { createSandbox, imageId, type ExecResult, type Sandbox } from '@vouch/sandbox';
+} from '@tarebox/db';
+import { emptyUsage, LLMError, withRetry, type RetryInfo } from '@tarebox/llm';
+import type { LiveMessage, LivePhase } from '@tarebox/queue';
+import { contextFrom, meters, withSpan } from '@tarebox/telemetry';
+import { createSandbox, imageId, type ExecResult, type Sandbox } from '@tarebox/sandbox';
 import { CloneError, cloneRepo, repoToken, type Checkout } from './clone.ts';
 import { approver } from './approvals.ts';
 import { CodexError, runCodex } from './codex.ts';
@@ -397,7 +397,7 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
           image: deps.sandboxImage,
           ...runtime,
           owner: workerId,
-          labels: { 'pullo.run': runId },
+          labels: { 'tarebox.run': runId },
           network: 'bridge',
         });
         abort.signal.throwIfAborted();
@@ -459,7 +459,7 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
         image,
         ...runtime,
         owner: workerId,
-        labels: { 'pullo.run': runId },
+        labels: { 'tarebox.run': runId },
         onKilled: (reason) => onKilled.current(reason),
         ...(network ? { network: 'bridge' as const } : {}),
         limits: {

@@ -28,10 +28,10 @@ import {
   type NewRunEvent,
   type Run,
   type RunMode,
-} from '@vouch/db';
-import { claimRun, sql, testDb } from '@vouch/db/testing';
-import { createMockProvider } from '@vouch/llm';
-import type { LiveMessage, PublishJobData } from '@vouch/queue';
+} from '@tarebox/db';
+import { claimRun, sql, testDb } from '@tarebox/db/testing';
+import { createMockProvider } from '@tarebox/llm';
+import type { LiveMessage, PublishJobData } from '@tarebox/queue';
 import { createApp } from '../src/app.ts';
 import { fakeLive } from '../test/fake-live.ts';
 
@@ -330,7 +330,7 @@ const opened = (n: number) => async (id: string) => {
     '9c41e07aa1b2c3d4e5f60718293a4b5c6d7e8f90',
   );
   await recordPush(db, id, {
-    branch: `vouch/team-invites-${id.slice(0, 8)}`,
+    branch: `tarebox/team-invites-${id.slice(0, 8)}`,
     pushedTurn: 2,
     pushedSha: '9c41e07',
   });
@@ -343,7 +343,7 @@ const secret = [
     severity: 'block' as const,
     file: '.env.production',
     message:
-      '.env.production is an environment file, which usually holds secrets; ask vouch to remove it from the change',
+      '.env.production is an environment file, which usually holds secrets; ask Tarebox to remove it from the change',
   },
 ];
 const warnings = [
@@ -733,7 +733,7 @@ async function publish({ sessionId }: PublishJobData) {
     if (!c.sha) await recordCommitSha(db, c.id, `${i + 1}`.padEnd(7, 'a').padEnd(40, '0'));
   }
   await recordPush(db, sessionId, {
-    branch: `vouch/demo-${sessionId.slice(0, 8)}`,
+    branch: `tarebox/demo-${sessionId.slice(0, 8)}`,
     pushedTurn: session.turns.length,
     pushedSha: 'aaaaaaa',
   });
@@ -784,7 +784,7 @@ const app = createApp({
         })),
       ),
     listBranches: () => Promise.resolve(['main', 'next', 'fix/cart-total']),
-    installUrl: () => Promise.resolve('https://github.com/apps/vouch-demo/installations/new'),
+    installUrl: () => Promise.resolve('https://github.com/apps/tarebox-demo/installations/new'),
   },
   ready: () => Promise.resolve({ db: true }),
   live: () => live.reader(),

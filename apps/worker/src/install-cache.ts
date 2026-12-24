@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { finished } from 'node:stream/promises';
 import { promisify } from 'node:util';
-import { buildImage, hasImage, listImages, removeImage, type Sandbox } from '@vouch/sandbox';
+import { buildImage, hasImage, listImages, removeImage, type Sandbox } from '@tarebox/sandbox';
 import { SETUP_TIMEOUT_MS, SetupError, type Manager } from './setup.ts';
 
 export type DepsOrigin = {
@@ -57,9 +57,7 @@ export type InstallCacheConfig = {
 
 export type CacheHit = { kind: 'image'; image: string } | { kind: 'tar'; path: string };
 
-// The repo, labels and key salt below predate the rename. Changing them orphans every cached image
-// on a host and misses every key once.
-export const DEPS_REPO = 'pullo-deps';
+export const DEPS_REPO = 'tarebox-deps';
 export const MAX_DEPTH = 5;
 export const depsImage = (key: string) => `${DEPS_REPO}:${key}`;
 
@@ -75,27 +73,27 @@ export function dockerDepsImages(dest: string): DepsImages {
         tar,
         dest,
         labels: {
-          'pullo.deps': key,
-          'pullo.bytes': String(size),
-          'pullo.repo': repoId(origin.tenantId, origin.repoUrl),
-          'pullo.base': origin.base,
-          'pullo.manager': origin.manager,
-          'pullo.depth': String(origin.depth),
+          'tarebox.deps': key,
+          'tarebox.bytes': String(size),
+          'tarebox.repo': repoId(origin.tenantId, origin.repoUrl),
+          'tarebox.base': origin.base,
+          'tarebox.manager': origin.manager,
+          'tarebox.depth': String(origin.depth),
         },
       });
     },
     remove: (key) => removeImage(depsImage(key)),
     async list() {
-      return (await listImages('pullo.deps')).flatMap(({ labels, createdAt }) =>
-        labels['pullo.deps']
+      return (await listImages('tarebox.deps')).flatMap(({ labels, createdAt }) =>
+        labels['tarebox.deps']
           ? [
               {
-                key: labels['pullo.deps'],
-                bytes: Number(labels['pullo.bytes']) || 0,
-                repo: labels['pullo.repo'] ?? null,
-                base: labels['pullo.base'] ?? null,
-                manager: labels['pullo.manager'] ?? null,
-                depth: Number(labels['pullo.depth']) || 0,
+                key: labels['tarebox.deps'],
+                bytes: Number(labels['tarebox.bytes']) || 0,
+                repo: labels['tarebox.repo'] ?? null,
+                base: labels['tarebox.base'] ?? null,
+                manager: labels['tarebox.manager'] ?? null,
+                depth: Number(labels['tarebox.depth']) || 0,
                 createdAt,
               },
             ]
@@ -141,7 +139,7 @@ export async function installKey(
   const files = (await manifests(root)).sort();
   if (!files.some((f) => LOCKFILES.has(basename(f)))) return null;
   const hash = createHash('sha256').update(
-    `pullo-install-v3\n${parts.tenantId}\n${parts.repoUrl}\n${parts.imageId}\n${parts.command}\n`,
+    `tarebox-install-v3\n${parts.tenantId}\n${parts.repoUrl}\n${parts.imageId}\n${parts.command}\n`,
   );
   for (const file of files) {
     const digest = createHash('sha256')
@@ -173,14 +171,14 @@ export type Manifests = { dir: string; cleanup: () => Promise<void> };
 
 export async function manifestsAfter(root: string, diff: string | null): Promise<Manifests> {
   if (!diff || !touchesManifests(diff)) return { dir: root, cleanup: () => Promise.resolve() };
-  const dir = await mkdtemp(join(tmpdir(), 'vouch-manifests-'));
+  const dir = await mkdtemp(join(tmpdir(), 'tarebox-manifests-'));
   const cleanup = () => rm(dir, { recursive: true, force: true });
   try {
     for (const file of await manifests(root)) {
       await mkdir(dirname(join(dir, file)), { recursive: true });
       await copyFile(join(root, file), join(dir, file));
     }
-    const patch = join(dir, '.vouch.patch');
+    const patch = join(dir, '.tarebox.patch');
     await writeFile(patch, diff);
     const include = [...MANIFESTS].flatMap((name) => [`--include=${name}`, `--include=*/${name}`]);
     await promisify(execFile)(

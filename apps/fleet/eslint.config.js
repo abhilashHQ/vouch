@@ -1,3 +1,3 @@
-import config from '@vouch/eslint-config';
+import config from '@tarebox/eslint-config';
 
 export default config;

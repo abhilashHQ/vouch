@@ -1,6 +1,6 @@
-import type { ApprovalAnswer, ApprovalRequest } from '@vouch/agent';
-import { findApproval, suspendRun, type Db } from '@vouch/db';
-import type { LiveApproval } from '@vouch/queue';
+import type { ApprovalAnswer, ApprovalRequest } from '@tarebox/agent';
+import { findApproval, suspendRun, type Db } from '@tarebox/db';
+import type { LiveApproval } from '@tarebox/queue';
 
 export const APPROVAL_TIMEOUT_MS = 10 * 60_000;
 

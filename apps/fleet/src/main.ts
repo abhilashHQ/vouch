@@ -1,7 +1,7 @@
 import { AutoScalingClient } from '@aws-sdk/client-auto-scaling';
-import { createDb } from '@vouch/db';
-import { cancelDrain, createRedis, drainKey, isDrained, requestDrain } from '@vouch/queue';
-import { gauge, startTelemetry } from '@vouch/telemetry';
+import { createDb } from '@tarebox/db';
+import { cancelDrain, createRedis, drainKey, isDrained, requestDrain } from '@tarebox/queue';
+import { gauge, startTelemetry } from '@tarebox/telemetry';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import { autoScalingGroup } from './asg.ts';
@@ -33,7 +33,7 @@ const params = {
   idleToZeroS: env.FLEET_IDLE_TO_ZERO_S,
   scaleInDelayS: env.FLEET_SCALE_IN_DELAY_S,
 };
-const telemetry = startTelemetry('vouch-fleet');
+const telemetry = startTelemetry('tarebox-fleet');
 const { pool } = createDb(env.DATABASE_URL);
 const redis = createRedis(env.REDIS_URL);
 // A controller tick can retry on the next interval instead of blocking behind an outage.
@@ -58,16 +58,16 @@ const deps: Dependencies = {
 
 let last: Awaited<ReturnType<typeof tick>> | undefined;
 const history: Sample[] = [];
-gauge('vouch.fleet.hosts.desired', 'Planned group capacity', (observe) => {
+gauge('tarebox.fleet.hosts.desired', 'Planned group capacity', (observe) => {
   if (last) observe(last.actions.desiredHosts);
 });
-gauge('vouch.fleet.hosts.serving', 'Serving sandbox hosts', (observe) => {
+gauge('tarebox.fleet.hosts.serving', 'Serving sandbox hosts', (observe) => {
   if (last) observe(last.serving);
 });
-gauge('vouch.fleet.hosts.draining', 'Hosts asked to drain', (observe) => {
+gauge('tarebox.fleet.hosts.draining', 'Hosts asked to drain', (observe) => {
   if (last) observe(last.draining);
 });
-gauge('vouch.fleet.slots.needed', 'Turn slots needed before the host cap', (observe) => {
+gauge('tarebox.fleet.slots.needed', 'Turn slots needed before the host cap', (observe) => {
   if (last) observe(last.slots);
 });
 

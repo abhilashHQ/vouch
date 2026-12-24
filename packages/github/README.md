@@ -1,12 +1,12 @@
-# @vouch/github
+# @tarebox/github
 
-Talks to GitHub as the vouch GitHub App: proves who it is with a signed JWT, finds the app's
+Talks to GitHub as the Tarebox GitHub App: proves who it is with a signed JWT, finds the app's
 installation on a repository, and mints short-lived installation tokens for it. No dependencies:
 Node's `crypto` signs the JWT and the global `fetch` calls the API. Why a GitHub App and not a
 personal token or an OAuth app: [ADR 0004](../../docs/decisions/0004-github-app-auth.md).
 
 ```ts
-import { githubApp, parseRepo } from '@vouch/github';
+import { githubApp, parseRepo } from '@tarebox/github';
 
 const app = githubApp({ appId, privateKey });
 const token = await app.token(parseRepo('https://github.com/acme/demo')!);
@@ -35,26 +35,26 @@ the app is installed on more.
 ## Setting up the app
 
 1. GitHub → Settings → Developer settings → GitHub Apps → **New GitHub App**.
-2. Name: anything unique (e.g. `vouch-<your-username>`). Homepage URL: your vouch URL or the repo.
-3. **Webhook: untick Active.** vouch doesn't need events yet, so no public URL is needed.
+2. Name: anything unique (e.g. `tarebox-<your-username>`). Homepage URL: your Tarebox URL or the repo.
+3. **Webhook: untick Active.** Tarebox doesn't need events yet, so no public URL is needed.
 4. Repository permissions: **Contents: Read and write**, **Pull requests: Read and write**
    (Metadata: Read-only is added automatically). Nothing else.
 5. Where can it be installed: **Only on this account**.
 6. Create it, note the **App ID**, then **Generate a private key** (a `.pem` downloads).
-7. **Install App** → only select repositories → pick the repos vouch should open PRs on.
-8. Put the key outside the repo and point vouch at it:
+7. **Install App** → only select repositories → pick the repos Tarebox should open PRs on.
+8. Put the key outside the repo and point Tarebox at it:
 
 ```bash
-mkdir -p ~/.config/vouch && mv ~/Downloads/*.private-key.pem ~/.config/vouch/github-app.pem && chmod 600 ~/.config/vouch/github-app.pem
+mkdir -p ~/.config/tarebox && mv ~/Downloads/*.private-key.pem ~/.config/tarebox/github-app.pem && chmod 600 ~/.config/tarebox/github-app.pem
 ```
 
 ```
 GITHUB_APP_ID=123456
-GITHUB_APP_PRIVATE_KEY_PATH=/home/you/.config/vouch/github-app.pem
+GITHUB_APP_PRIVATE_KEY_PATH=/home/you/.config/tarebox/github-app.pem
 ```
 
 ## Testing
 
 ```bash
-pnpm --filter @vouch/github test   # fake GitHub over a stubbed fetch, real RSA signatures
+pnpm --filter @tarebox/github test   # fake GitHub over a stubbed fetch, real RSA signatures
 ```

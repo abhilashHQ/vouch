@@ -1,14 +1,14 @@
 import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { ToolCallBlock } from '@vouch/llm';
-import { createSandbox, type Sandbox } from '@vouch/sandbox';
+import type { ToolCallBlock } from '@tarebox/llm';
+import { createSandbox, type Sandbox } from '@tarebox/sandbox';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createToolContext, executeTool } from '../src/tools/execute.ts';
 import { parseToolCall } from '../src/tools/parse.ts';
 import type { ToolContext, ToolOutput } from '../src/types.ts';
 
-const image = process.env.SANDBOX_IMAGE ?? 'vouch-sandbox:dev';
+const image = process.env.SANDBOX_IMAGE ?? 'tarebox-sandbox:dev';
 const root = '/workspace/repo';
 let sandbox: Sandbox;
 let fixture: string;
@@ -22,7 +22,7 @@ async function call(name: string, input: unknown): Promise<ToolOutput> {
 }
 
 beforeAll(async () => {
-  fixture = await mkdtemp(join(tmpdir(), 'vouch-write-'));
+  fixture = await mkdtemp(join(tmpdir(), 'tarebox-write-'));
   await writeFile(join(fixture, 'math.js'), 'export const add = (a, b) => a - b;\n');
   await writeFile(
     join(fixture, 'test.sh'),

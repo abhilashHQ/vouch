@@ -10,25 +10,25 @@ import {
   createSession,
   getRunGlobal,
   listRunEvents,
-} from '@vouch/db';
-import { reset, testDb, type TestDb } from '@vouch/db/testing';
-import { createMockProvider, type ContentBlock } from '@vouch/llm';
-import type { LiveMessage } from '@vouch/queue';
+} from '@tarebox/db';
+import { reset, testDb, type TestDb } from '@tarebox/db/testing';
+import { createMockProvider, type ContentBlock } from '@tarebox/llm';
+import type { LiveMessage } from '@tarebox/queue';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '../src/execute.ts';
 import { runNext } from './run-next.ts';
 import { dockerDepsImages, installCache as createCache, repoId } from '../src/install-cache.ts';
-import { imageId } from '@vouch/sandbox';
+import { imageId } from '@tarebox/sandbox';
 import type { WorkerDeps } from '../src/types.ts';
 
 const fixture = fileURLToPath(new URL('./fixtures/with-deps', import.meta.url));
 const bunFixture = fileURLToPath(new URL('./fixtures/bun-workspace', import.meta.url));
-const image = process.env.SANDBOX_IMAGE ?? 'vouch-sandbox:dev';
+const image = process.env.SANDBOX_IMAGE ?? 'tarebox-sandbox:dev';
 const dirs: string[] = [];
 let db: TestDb;
 
 async function origin(edit?: (dir: string) => Promise<void>, from = fixture) {
-  const dir = await mkdtemp(join(tmpdir(), 'vouch-setup-origin-'));
+  const dir = await mkdtemp(join(tmpdir(), 'tarebox-setup-origin-'));
   dirs.push(dir);
   await cp(from, dir, { recursive: true });
   await edit?.(dir);
@@ -135,7 +135,7 @@ describe('setup phase', () => {
       await origin(undefined, bunFixture),
       [
         call('run_tests', {}),
-        call('run_command', { command: 'ls -A /workspace/.vouch-cache' }),
+        call('run_command', { command: 'ls -A /workspace/.tarebox-cache' }),
         say('done'),
       ],
       lines,
@@ -162,7 +162,7 @@ describe('setup phase', () => {
   }, 180_000);
 
   it('caches the install, then restores it offline on the next run', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'vouch-install-cache-'));
+    const dir = await mkdtemp(join(tmpdir(), 'tarebox-install-cache-'));
     dirs.push(dir);
     const installCache = createCache({ dir, maxBytes: 1e9 });
     const repoUrl = await origin();
@@ -189,7 +189,7 @@ describe('setup phase', () => {
   }, 240_000);
 
   it('turns the cached install into an image in the background and starts from it', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'vouch-install-cache-'));
+    const dir = await mkdtemp(join(tmpdir(), 'tarebox-install-cache-'));
     dirs.push(dir);
     const images = dockerDepsImages(REPO_ROOT);
     const installCache = createCache({ dir, maxBytes: 1e9, images });
@@ -230,7 +230,7 @@ describe('setup phase', () => {
         [],
         { installCache },
       );
-      expect(second.some((l) => l.includes('setup: dependencies already in pullo-deps:'))).toBe(
+      expect(second.some((l) => l.includes('setup: dependencies already in tarebox-deps:'))).toBe(
         true,
       );
       expect(second.some((l) => /setup: (npm ci|restoring)/.test(l))).toBe(false);
@@ -247,7 +247,7 @@ describe('setup phase', () => {
   }, 600_000);
 
   it('keeps caching after the agent changes dependency files', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'vouch-install-cache-'));
+    const dir = await mkdtemp(join(tmpdir(), 'tarebox-install-cache-'));
     dirs.push(dir);
     const installCache = createCache({ dir, maxBytes: 1e9 });
     const edit =
@@ -299,7 +299,7 @@ describe('setup phase', () => {
   }, 600_000);
 
   it('installs incrementally on top of the newest image after dependency files change', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'vouch-install-cache-'));
+    const dir = await mkdtemp(join(tmpdir(), 'tarebox-install-cache-'));
     dirs.push(dir);
     const images = dockerDepsImages(REPO_ROOT);
     const installCache = createCache({ dir, maxBytes: 1e9, images });
@@ -347,7 +347,7 @@ describe('setup phase', () => {
 
       expect(
         lines.some((l) =>
-          /setup: npm install --no-save .* on top of pullo-deps:\w+ \(depth 0\)/.test(l),
+          /setup: npm install --no-save .* on top of tarebox-deps:\w+ \(depth 0\)/.test(l),
         ),
       ).toBe(true);
       expect(lines.some((l) => l.includes('installing fresh'))).toBe(false);

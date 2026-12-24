@@ -15,7 +15,7 @@ import {
   type Clock,
   type LaneConfig,
   type PriceTable,
-} from '@vouch/gateway-core';
+} from '@tarebox/gateway-core';
 import {
   LLMError,
   type CompletionResponse,
@@ -25,8 +25,8 @@ import {
   type LLMErrorKind,
   type LLMProvider,
   type Usage,
-} from '@vouch/llm';
-import { meters } from '@vouch/telemetry';
+} from '@tarebox/llm';
+import { meters } from '@tarebox/telemetry';
 import type { Ledger, LedgerRow, TenantInfo } from './ledger.ts';
 
 /** The upstream for one model on one lane. Called per try; cache inside if construction is costly. */

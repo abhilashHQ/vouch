@@ -3,8 +3,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { installationIds, type Db } from '@vouch/db';
-import { NotInstalledError, parseRepo, type RepoRef } from '@vouch/github';
+import { installationIds, type Db } from '@tarebox/db';
+import { NotInstalledError, parseRepo, type RepoRef } from '@tarebox/github';
 import { authEnv } from './publish.ts';
 
 const run = promisify(execFile);
@@ -51,7 +51,7 @@ export async function cloneRepo(
 ): Promise<Checkout> {
   checkScheme(url, opts.allowFileRepos);
 
-  const dir = await mkdtemp(join(tmpdir(), 'vouch-clone-'));
+  const dir = await mkdtemp(join(tmpdir(), 'tarebox-clone-'));
   const cleanup = () => rm(dir, { recursive: true, force: true });
   const args = [
     'clone',

@@ -4,12 +4,9 @@ Tarebox tests every change in a clean box before you see it. "Tare" is setting a
 you weigh something, so the system is a workbench: gray paper, black ink, one blue, and a steel
 calibration weight as the mascot. Every frontend change in the app reads this file first.
 
-The name people see lives in one place, `APP_NAME` in `apps/web/lib/brand.ts`. Packages, `VOUCH_*`
-variables, images, metrics, storage keys and branch names keep `vouch`.
-
-The landing page (`apps/web/app/page.tsx`) and `apps/site` still wear the previous design. The website
-gets its own pass. Until then their palette is the `:root` block in `globals.css`, and nothing in the
-app uses it.
+It's `Tarebox` in anything a person reads and `tarebox` in packages, `TAREBOX_*` variables, images, metrics
+and branch names. The app is `apps/web` and the landing page is `apps/site`. They share the palette, the
+type and the weight.
 
 ## Colour has a job
 
@@ -23,10 +20,8 @@ State is always an icon or a word as well as a colour.
 
 ## Tokens
 
-They're scoped to `.app`, which goes on the outermost element of every app screen: `app/(app)/layout.tsx`,
-`app/login/page.tsx` and `app/not-found.tsx`. A new route outside the `(app)` group needs it too.
-Dark is `[data-theme='dark'] .app`. The theme sits on `<html data-theme>`, is set before first paint by
-`lib/theme-script.ts` and is saved as `vouch-theme`. Tailwind's `dark:` follows it, not the OS.
+They're on `:root` in `apps/web/app/globals.css`, with dark under `[data-theme='dark']`. The theme sits on `<html data-theme>`, is set before first paint by
+`lib/theme-script.ts` and is saved as `tarebox-theme`. Tailwind's `dark:` follows it, not the OS.
 
 | token                          | light                             | dark                              | use                                          |
 | ------------------------------ | --------------------------------- | --------------------------------- | -------------------------------------------- |
@@ -102,7 +97,7 @@ A knobbed steel weight with two slots for eyes. It has one look: no moods, no ex
 
 - Motion shows that something is happening: a spinner, the pulse beside the current step, a new message
   arriving. All of it stops under `prefers-reduced-motion`.
-- Focus is a 2px ink outline, set once for `.app`. An input inside a box that already changes its border
+- Focus is a 2px ink outline, set once in `globals.css`. An input inside a box that already changes its border
   opts out with `data-bare`.
 - Menus take arrows, Enter and Escape, and hand focus back to the button that opened them.
 

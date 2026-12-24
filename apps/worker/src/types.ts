@@ -1,14 +1,14 @@
-import type { Db } from '@vouch/db';
-import type { LLMProvider, LLMScope, RetryOptions } from '@vouch/llm';
-import type { LiveMessage } from '@vouch/queue';
-import type { SandboxOptions } from '@vouch/sandbox';
+import type { Db } from '@tarebox/db';
+import type { LLMProvider, LLMScope, RetryOptions } from '@tarebox/llm';
+import type { LiveMessage } from '@tarebox/queue';
+import type { SandboxOptions } from '@tarebox/sandbox';
 import type { CodexAuth } from './codex.ts';
 import type { Publisher } from './publish-session.ts';
 import type { InstallCache } from './install-cache.ts';
 import type { SessionSandboxes } from './session-sandboxes.ts';
 
 export type RunConfig = {
-  engine?: 'vouch' | 'codex';
+  engine?: 'tarebox' | 'codex';
   provider?: string;
   model?: string;
   maxSteps?: number;

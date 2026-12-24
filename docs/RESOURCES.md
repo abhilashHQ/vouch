@@ -1,6 +1,6 @@
 # Resources
 
-Background reading behind vouch's design, grouped by the problem each one helps with. ★ marks the
+Background reading behind Tarebox's design, grouped by the problem each one helps with. ★ marks the
 place to start; the rest is reference for when that problem comes up.
 
 ---

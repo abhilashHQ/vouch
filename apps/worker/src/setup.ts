@@ -1,13 +1,13 @@
 import { access, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { ExecResult, Sandbox } from '@vouch/sandbox';
+import type { ExecResult, Sandbox } from '@tarebox/sandbox';
 
 export type Manager = 'npm' | 'pnpm' | 'yarn' | 'bun';
 export type SetupPlan = { manager: Manager; command: string };
 
 export const SETUP_TIMEOUT_MS = 300_000;
 export const FIRST_TRY_MS = 120_000;
-export const SETUP_CACHE = '/workspace/.vouch-cache';
+export const SETUP_CACHE = '/workspace/.tarebox-cache';
 
 export class SetupError extends Error {
   override name = 'SetupError';

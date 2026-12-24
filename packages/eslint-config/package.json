@@ -1,5 +1,5 @@
 {
-  "name": "@vouch/eslint-config",
+  "name": "@tarebox/eslint-config",
   "version": "0.0.0",
   "private": true,
   "type": "module",

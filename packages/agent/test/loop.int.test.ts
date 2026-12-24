@@ -1,11 +1,11 @@
 import { fileURLToPath } from 'node:url';
-import { createMockProvider, type ContentBlock } from '@vouch/llm';
-import { createSandbox, type Sandbox } from '@vouch/sandbox';
+import { createMockProvider, type ContentBlock } from '@tarebox/llm';
+import { createSandbox, type Sandbox } from '@tarebox/sandbox';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runAgent } from '../src/loop.ts';
 import { createToolContext } from '../src/tools/execute.ts';
 
-const image = process.env.SANDBOX_IMAGE ?? 'vouch-sandbox:dev';
+const image = process.env.SANDBOX_IMAGE ?? 'tarebox-sandbox:dev';
 const fixture = fileURLToPath(new URL('../fixtures/add-bug', import.meta.url));
 const root = '/workspace/repo';
 let sandbox: Sandbox;

@@ -1,6 +1,6 @@
 # Architecture
 
-vouch runs a coding agent against a GitHub repository in a locked-down sandbox. A chat is a
+Tarebox runs a coding agent against a GitHub repository in a locked-down sandbox. A chat is a
 sequence of turns; each turn is a run that a worker claims from Postgres, runs to completion and
 records. This page is the map; the package READMEs have the detail, and
 [`decisions/`](decisions) records why each piece works the way it does.
@@ -77,7 +77,7 @@ flowchart LR
 
 The user commits when work is ready, with a message the model drafts on request and the user
 edits in the review panel. Create PR queues a publish job: the worker pushes one git commit per
-saved commit to a `vouch/<title>-<id>` branch, as the app's bot, and opens the pull request with a generated title
+saved commit to a `tarebox/<title>-<id>` branch, as the app's bot, and opens the pull request with a generated title
 and description. Pushes only move the branch forward. The installation token is scoped to one
 repository, lives about an hour, reaches git only as an environment-provided header, and never
 enters a sandbox.

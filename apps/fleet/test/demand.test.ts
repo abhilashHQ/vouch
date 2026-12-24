@@ -1,5 +1,5 @@
-import { createTenant, DEFAULT_TENANT_ID } from '@vouch/db';
-import { testDb } from '@vouch/db/testing';
+import { createTenant, DEFAULT_TENANT_ID } from '@tarebox/db';
+import { testDb } from '@tarebox/db/testing';
 import { expect, it } from 'vitest';
 import { demandSql, type Demand } from '../src/demand.ts';
 

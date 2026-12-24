@@ -1,5 +1,5 @@
 {
-  "name": "@vouch/tsconfig",
+  "name": "@tarebox/tsconfig",
   "version": "0.0.0",
   "private": true,
   "files": [

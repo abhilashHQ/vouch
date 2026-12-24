@@ -1,9 +1,9 @@
-# @vouch/tsconfig
+# @tarebox/tsconfig
 
 Shared TypeScript settings for every package.
 
 ```json
-{ "extends": "@vouch/tsconfig/node.json", "include": ["src", "test"] }
+{ "extends": "@tarebox/tsconfig/node.json", "include": ["src", "test"] }
 ```
 
 | File        | For                                      |
