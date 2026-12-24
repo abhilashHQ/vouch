@@ -4,16 +4,18 @@ Tarebox is a cloud coding agent. It works on your GitHub repo in a sealed gVisor
 before it acts if you want it to, reruns the repo's own tests on a clean copy with only its diff
 applied, and opens the pull request only when you hit Create PR.
 
-**Live site:** [vouch-coding-agent.vercel.app](https://vouch-coding-agent.vercel.app) ·
+**Site:** [tarebox.vercel.app](https://tarebox.vercel.app) ·
 **Decisions:** [docs/decisions](docs/decisions/README.md)
 
-![Tarebox landing page: point it at a repo, get a PR it'll Tarebox for](docs/media/landing-hero.webp)
+[![The Tarebox landing page, with the app running a job](docs/media/landing.webp)](https://tarebox.vercel.app)
 
-[![Tarebox picking a repo and branch, fixing a failing test, rerunning it in a clean box and opening the pull request](docs/media/tarebox-demo.gif)](docs/media/tarebox-demo.mp4)
+**A real run:** I gave it an open bug in the Jenkins pipeline graph plugin
+([issue](https://github.com/jenkinsci/pipeline-graph-view-plugin/issues/799)). It changed 2 files,
+added 2 tests, and all 530 frontend tests passed on a clean copy.
+[The pull request](https://github.com/abhilashHQ/pipeline-graph-view-plugin/pull/1) is open on my
+fork. It hasn't been sent to the Jenkins project.
 
-One take, sped up while the agent works: [full-quality MP4](docs/media/tarebox-demo.mp4).
-
-![a finished turn with the clean-box test rerun and the diff in the Changes panel](docs/media/app-chat-changes.webp)
+![A finished turn: the plan, the tests rerun on a clean copy, and the diff ready to commit](docs/media/app-changes.webp)
 
 ## What it does
 
@@ -31,7 +33,7 @@ One take, sped up while the agent works: [full-quality MP4](docs/media/tarebox-d
 - **Any provider.** Anthropic, OpenAI, Gemini or OpenRouter, picked per chat, through an LLM
   gateway that holds the keys.
 
-![a finished turn: the agent's reply and 13 of 13 tests passing in a clean box](docs/media/app-chat-done.webp)
+![The Checks tab: 162 of 162 tests passed, and nothing flagged in the diff](docs/media/app-checks.webp)
 
 ## How it works
 
