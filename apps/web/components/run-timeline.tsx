@@ -27,22 +27,17 @@ export function RunTimeline({ events, active }: { events: RunEvent[]; active: bo
     );
   }
 
-  const steps = new Map<number, RunEvent[]>();
-  for (const e of events) steps.set(e.step, [...(steps.get(e.step) ?? []), e]);
+  let step = 0;
 
   return (
     <ol className="grid grid-cols-1 gap-3">
-      {[...steps].map(([step, group]) => (
-        <li key={step} className="grid grid-cols-[24px_minmax(0,1fr)] gap-x-2">
-          <span className="py-1.5 text-xs text-faint tabular-nums">{step}</span>
+      {events.map((e) => (
+        <li key={e.seq} className="grid grid-cols-[24px_minmax(0,1fr)] gap-x-2">
+          <span className="py-1.5 text-xs text-faint tabular-nums">
+            {e.type === 'tool' && e.data.name !== 'finish' && ++step}
+          </span>
           <div className="min-w-0">
-            {group.map((e) =>
-              e.type === 'llm' ? (
-                <ModelCall key={e.seq} data={e.data} />
-              ) : (
-                <Step key={e.seq} data={e.data} />
-              ),
-            )}
+            {e.type === 'llm' ? <ModelCall data={e.data} /> : <Step data={e.data} />}
           </div>
         </li>
       ))}

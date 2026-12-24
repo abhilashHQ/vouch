@@ -5,6 +5,7 @@ import { cancelRunAction } from '@/app/actions';
 import { getRun, runEventsFor } from '@/lib/api';
 import { parseDiff } from '@/lib/diff';
 import { duration, repoName, time, tokens } from '@/lib/format';
+import { toolCount } from '@/lib/tools';
 import { ACTIVE } from '@/lib/types';
 import { button } from '@/lib/ui';
 import { AutoRefresh } from './auto-refresh';
@@ -31,6 +32,7 @@ export async function RunDetail({ params }: { params: Promise<{ id: string }> })
   }
   const { run } = res.data;
   const trace = await runEventsFor(run);
+  const count = trace.ok ? toolCount(trace.data.events) : 0;
   const active = ACTIVE.includes(run.status);
   const files = parseDiff(run.diff ?? '');
   const facts = [
@@ -70,7 +72,9 @@ export async function RunDetail({ params }: { params: Promise<{ id: string }> })
       <div className="mt-6">
         <Stats
           items={[
-            [String(run.steps), run.steps === 1 ? 'step' : 'steps'],
+            ...(trace.ok
+              ? [[String(count), count === 1 ? 'step' : 'steps'] as [string, string]]
+              : []),
             [tokens(run.inputTokens), 'input tokens'],
             [tokens(run.outputTokens), 'output tokens'],
             [duration(run.startedAt, run.finishedAt), active ? 'so far' : 'total'],

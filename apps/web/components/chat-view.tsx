@@ -63,7 +63,6 @@ function Turn({
           {work && <Checks run={run} fixable={fixable} />}
           <div className="flex h-6 items-center gap-3 text-xs text-muted">
             <span className="tabular-nums">
-              {run.steps} step{run.steps === 1 ? '' : 's'},{' '}
               {tokens(run.inputTokens + run.outputTokens)} tokens
             </span>
             <Link

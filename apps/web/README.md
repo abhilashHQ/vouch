@@ -36,7 +36,7 @@ drawer, and the review panel covers the conversation when you open it.
   tables, inline code) with raw HTML ignored, so a reply can't inject markup.
 - **The work log** is open while the agent works and folds to "Worked for 31s, 6 steps" once it's done.
   Each step opens to its output, or to the edit as a small diff.
-- **Under each reply** are the turn's steps and tokens, and Inspect, which opens its detail page. A turn
+- **Under each reply** are the turn's tokens and Inspect, which opens its detail page. A turn
   that didn't finish gets a card that says why and what happened to its edits.
 - **The review panel** has two tabs. Changes is the chat's cumulative diff. Checks is the test result
   drawn from its counts, where it ran, and what the diff scan found. While a turn runs, Changes lists
