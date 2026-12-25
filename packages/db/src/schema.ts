@@ -1,6 +1,7 @@
 import type { Finding } from '@tarebox/checks';
 import type {
   ApprovalStatus,
+  ModelOption,
   PhaseTiming,
   PublishState,
   RunMode,
@@ -306,6 +307,13 @@ export const settings = pgTable('settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** What the deployment's own logins and keys can run, written by whoever holds them (ADR 0021). */
+export const modelCatalog = pgTable('model_catalog', {
+  provider: text('provider').primaryKey(),
+  models: jsonb('models').$type<ModelOption[]>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** Model spend per tenant per UTC day: settled and held by in-flight calls (ADR 0019). */
 export const tenantUsage = pgTable(
   'tenant_usage',
@@ -401,6 +409,7 @@ export const schema = {
   approvals,
   runJournal,
   settings,
+  modelCatalog,
   tenantUsage,
   llmReservations,
   llmCalls,

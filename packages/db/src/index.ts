@@ -46,6 +46,7 @@ export {
   type Refusal,
 } from './sessions.ts';
 export { appendRunEvents, listRunEvents } from './events.ts';
+export { listModels, publishModels, withdrawModels } from './catalog.ts';
 export { getSettings, saveSettings } from './settings.ts';
 export {
   createApproval,

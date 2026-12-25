@@ -11,6 +11,8 @@ export type RunConfig = {
   engine?: 'tarebox' | 'codex';
   provider?: string;
   model?: string;
+  effort?: string;
+  fast?: boolean;
   maxSteps?: number;
   tokenBudget?: number;
 };

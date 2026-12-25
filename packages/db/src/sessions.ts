@@ -86,6 +86,8 @@ export async function addTurn(
   mode: RunMode = 'confirm',
   traceContext: Record<string, string> | undefined,
   tenantId: string,
+  /** Replaces the chat's config, for this turn and the ones after it. */
+  config?: Record<string, unknown>,
 ): Promise<AddTurnResult> {
   try {
     return await db.transaction(async (tx) => {
@@ -108,13 +110,18 @@ export async function addTurn(
       const [run] = await tx
         .insert(runs)
         .values({
-          ...turnValues(session, message, (last?.turn ?? 0) + 1, mode),
+          ...turnValues(
+            config ? { ...session, config } : session,
+            message,
+            (last?.turn ?? 0) + 1,
+            mode,
+          ),
           ...(traceContext ? { traceContext } : {}),
         })
         .returning();
       await tx
         .update(sessions)
-        .set({ updatedAt: sql`clock_timestamp()` })
+        .set({ updatedAt: sql`clock_timestamp()`, ...(config ? { config } : {}) })
         .where(owned);
       await notifyRunsReady(tx);
       return { ok: true, run: run! } as const;

@@ -12,18 +12,22 @@ const RUN_STATUSES = [
 
 const repoUrl = z.url({ protocol: /^(https|file)$/ });
 
+const effort = z.string().regex(/^[a-z]{1,20}$/);
+
+const config = z.strictObject({
+  engine: z.enum(['tarebox', 'codex']).optional(),
+  provider: z.enum(['mock', 'anthropic', 'openai', 'gemini', 'openrouter']).optional(),
+  model: z.string().min(1).max(200).optional(),
+  effort: effort.optional(),
+  fast: z.boolean().optional(),
+  maxSteps: z.number().int().min(1).max(100).optional(),
+  tokenBudget: z.number().int().min(10_000).max(5_000_000).optional(),
+});
+
 const repoFields = {
   repoUrl,
   baseRef: z.string().trim().min(1).max(200).optional(),
-  config: z
-    .strictObject({
-      engine: z.enum(['tarebox', 'codex']).optional(),
-      provider: z.enum(['mock', 'anthropic', 'openai', 'gemini', 'openrouter']).optional(),
-      model: z.string().min(1).max(200).optional(),
-      maxSteps: z.number().int().min(1).max(100).optional(),
-      tokenBudget: z.number().int().min(10_000).max(5_000_000).optional(),
-    })
-    .default({}),
+  config: config.default({}),
 };
 
 const message = z.string().trim().min(1).max(20_000);
@@ -42,6 +46,8 @@ export const PROVIDERS = ['gemini', 'anthropic', 'openai', 'openrouter', 'codex'
 export const settingsBody = z.strictObject({
   provider: z.enum(PROVIDERS).optional(),
   model: z.string().trim().min(1).max(200).optional(),
+  effort: effort.optional(),
+  fast: z.boolean().optional(),
 });
 
 export const repoParams = z.object({
@@ -75,7 +81,7 @@ export const createSessionBody = z.strictObject({
   testCommand: z.string().trim().min(1).max(1000).optional(),
 });
 
-export const sendMessageBody = z.strictObject({ message, mode });
+export const sendMessageBody = z.strictObject({ message, mode, config: config.optional() });
 
 export const commitBody = z.strictObject({ message: z.string().trim().min(1).max(5000) });
 

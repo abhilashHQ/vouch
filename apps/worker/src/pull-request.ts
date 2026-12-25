@@ -38,30 +38,30 @@ function parse(text: string): PullRequestText | null {
 
 export async function describePullRequest(
   session: SessionWithTurns,
-  llm: LLMProvider | null,
+  createLLM: () => LLMProvider | null,
 ): Promise<PullRequestText> {
   const latest = session.turns.findLast((t) => t.status === 'succeeded' && t.diff);
   const files = changedFiles(latest?.diff ?? '');
   let text: PullRequestText | null = null;
-  if (llm) {
-    const chat = session.turns
-      .map((t) => `User: ${t.task}\nAgent: ${t.summary ?? '(no reply)'}`)
-      .join('\n\n');
-    try {
-      const res = await llm.complete({
-        system: SYSTEM,
-        maxTokens: 600,
-        messages: [
-          {
-            role: 'user',
-            content: [{ type: 'text', text: `${chat}\n\nFiles changed: ${files.join(', ')}` }],
-          },
-        ],
-      });
+  const chat = session.turns
+    .map((t) => `User: ${t.task}\nAgent: ${t.summary ?? '(no reply)'}`)
+    .join('\n\n');
+  try {
+    const res = await createLLM()?.complete({
+      system: SYSTEM,
+      maxTokens: 600,
+      messages: [
+        {
+          role: 'user',
+          content: [{ type: 'text', text: `${chat}\n\nFiles changed: ${files.join(', ')}` }],
+        },
+      ],
+    });
+    if (res) {
       text = parse(res.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('\n'));
-    } catch {
-      text = null;
     }
+  } catch {
+    text = null;
   }
   const { title, body } = text ?? fallback(session, files);
   return { title, body: `${body}${testing(session)}` };

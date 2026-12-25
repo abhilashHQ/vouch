@@ -32,7 +32,7 @@ describe('describePullRequest', () => {
     const llm = createMockProvider([
       text('Refresh LRU recency on get\n\n- `get()` now moves the entry to the front'),
     ]);
-    const pr = await describePullRequest(session('npm test'), llm);
+    const pr = await describePullRequest(session('npm test'), () => llm);
     expect(pr.title).toBe('Refresh LRU recency on get');
     expect(pr.body).toBe(
       '- `get()` now moves the entry to the front\n\n## Testing\n\n`npm test` passes.',
@@ -52,7 +52,7 @@ describe('describePullRequest', () => {
       }),
       null,
     ]) {
-      const pr = await describePullRequest(session(null), llm);
+      const pr = await describePullRequest(session(null), () => llm);
       expect(pr.title).toBe('The cache evicts entries I just read');
       expect(pr.body).toContain(
         '- get() never refreshes recency.\n- Made get() move the entry to the newest slot.',
@@ -64,7 +64,7 @@ describe('describePullRequest', () => {
 
   it('strips markdown heading marks and keeps titles short', async () => {
     const llm = createMockProvider([text(`# ${'x'.repeat(100)}\n\nbody`)]);
-    expect((await describePullRequest(session(null), llm)).title).toBe('x'.repeat(70));
+    expect((await describePullRequest(session(null), () => llm)).title).toBe('x'.repeat(70));
   });
 });
 

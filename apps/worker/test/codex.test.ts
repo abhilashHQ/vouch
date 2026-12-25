@@ -1,6 +1,14 @@
 import type { AgentEvent } from '@tarebox/agent';
 import { describe, expect, it } from 'vitest';
-import { codexEvents, codexPrompt, shellCommand, watchEdits } from '../src/codex.ts';
+import {
+  codexArgs,
+  codexEvents,
+  codexModels,
+  codexPrompt,
+  listCodexModels,
+  shellCommand,
+  watchEdits,
+} from '../src/codex.ts';
 import type { Sandbox } from '@tarebox/sandbox';
 
 const feed = (lines: object[]) => {
@@ -183,5 +191,71 @@ describe('codexPrompt', () => {
     expect(prompt).toContain('The tests run with: npm test');
     expect(prompt).toContain('- user: what is this\n  you: a utils lib');
     expect(prompt.endsWith('Request:\nadd a helper')).toBe(true);
+  });
+});
+
+describe('codexArgs', () => {
+  it('leaves out what was not picked', () => {
+    const args = codexArgs({ root: '/r' });
+    expect(args).not.toContain('-m');
+    expect(args).not.toContain('-c');
+    expect(args.at(-1)).toBe('-');
+  });
+
+  it('passes the model, reasoning level and fast tier', () => {
+    const args = codexArgs({ root: '/r', model: 'gpt-x', effort: 'high', fast: true }).join(' ');
+    expect(args).toContain('-m gpt-x');
+    expect(args).toContain('-c model_reasoning_effort="high"');
+    expect(args).toContain('-c service_tier="priority"');
+  });
+});
+
+describe('codexModels', () => {
+  const entry = {
+    slug: 'gpt-x',
+    display_name: 'GPT-X',
+    visibility: 'list',
+    default_reasoning_level: 'medium',
+    supported_reasoning_levels: [{ effort: 'low' }, { effort: 'medium' }, { effort: 'persistent' }],
+    service_tiers: [{ id: 'priority', name: 'Fast' }],
+  };
+
+  it('keeps listed models, their bounded levels and whether they have a fast tier', () => {
+    const plain = { slug: 'gpt-y', visibility: 'list' };
+    const hidden = { ...entry, slug: 'secret', visibility: 'hide' };
+    expect(codexModels(JSON.stringify({ models: [entry, plain, hidden] }))).toEqual([
+      {
+        id: 'gpt-x',
+        label: 'GPT-X',
+        efforts: ['low', 'medium'],
+        defaultEffort: 'medium',
+        fast: true,
+      },
+      { id: 'gpt-y', label: 'gpt-y' },
+    ]);
+  });
+
+  it('takes the login and the network back when listing fails, and keeps a refreshed login', async () => {
+    const calls: string[] = [];
+    let saved = '';
+    const ok = { exitCode: 0, stdout: '', stderr: '', truncated: false };
+    const refreshed = JSON.stringify({ tokens: { access: 'new' } });
+    const box = {
+      exec: (cmd: string[]) => {
+        calls.push(cmd[0]!);
+        if (cmd[0] === 'codex') return Promise.resolve({ ...ok, exitCode: 1, stderr: 'offline' });
+        return Promise.resolve(cmd[0] === 'cat' ? { ...ok, stdout: refreshed } : ok);
+      },
+      connectNetwork: () => Promise.resolve(void calls.push('connect')),
+      disconnectNetwork: () => Promise.resolve(void calls.push('disconnect')),
+      killStrays: () => Promise.resolve(),
+    } as unknown as Sandbox;
+    const auth = {
+      read: () => Promise.resolve('{"tokens":{"access":"old"}}'),
+      write: (next: string) => Promise.resolve(void (saved = next)),
+    };
+    await expect(listCodexModels(box, auth)).rejects.toThrow(/offline/);
+    expect(calls).toEqual(['sh', 'connect', 'codex', 'disconnect', 'cat', 'rm']);
+    expect(saved).toBe(refreshed);
   });
 });

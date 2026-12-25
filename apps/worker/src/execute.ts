@@ -151,6 +151,7 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
         key: string | null;
         baseId: string | null;
         depsPrint: string;
+        online: boolean;
         createdAt: number;
       }
     | undefined;
@@ -369,6 +370,11 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
       return tracedLLM(model.retriesInside ? model : withRetry(model, { ...deps.retry, onRetry }));
     };
     const codexModel = config.model ?? deps.codexModel;
+    const codexOptions = {
+      ...(codexModel ? { model: codexModel } : {}),
+      ...(config.effort ? { effort: config.effort } : {}),
+      ...(config.fast ? { fast: true } : {}),
+    };
     const codexAuth = () => {
       if (!deps.codexAuth)
         throw new CodexError('the Codex engine is not configured on this worker');
@@ -412,7 +418,7 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
           testCommand: null,
           auth,
           onEvent,
-          ...(codexModel ? { model: codexModel } : {}),
+          ...codexOptions,
         });
       });
       if (result.status === 'aborted')
@@ -439,9 +445,12 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
     if (resumed) {
       phase('sandbox', 'resume');
       const entry = resumed;
-      const stale = await timed('resume', () =>
-        stillUsable(entry, restore, repoUrl, run.baseRef, allowFileRepos, token),
-      );
+      const stale =
+        codex && !entry.online
+          ? 'it was made without the network Codex needs'
+          : await timed('resume', () =>
+              stillUsable(entry, restore, repoUrl, run.baseRef, allowFileRepos, token),
+            );
       if (stale) {
         log(`resume: starting fresh, the kept sandbox can't be used because ${stale}`);
         void release(entry);
@@ -471,8 +480,8 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
 
     if (resumed) {
       ({ checkout, sandbox } = resumed);
-      const { plan, key, baseId, depsPrint, createdAt } = resumed;
-      env = { plan, key, baseId, depsPrint, createdAt };
+      const { plan, key, baseId, depsPrint, online, createdAt } = resumed;
+      env = { plan, key, baseId, depsPrint, online, createdAt };
       log(`resume: continuing in the sandbox kept from the previous turn`);
     } else {
       phase('clone');
@@ -496,11 +505,12 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
               manager: plan.manager,
             })
           : null;
-      env = { plan, key, baseId, depsPrint: '', createdAt: Date.now() };
+      const online = codex || Boolean(plan && !hit);
+      env = { plan, key, baseId, depsPrint: '', online, createdAt: Date.now() };
 
       phase('sandbox');
       const start = hit?.kind === 'image' ? hit.image : (near?.image ?? deps.sandboxImage);
-      sandbox = await timed('sandbox', () => boxFrom(start, codex || Boolean(plan && !hit)));
+      sandbox = await timed('sandbox', () => boxFrom(start, online));
       abort.signal.throwIfAborted();
       const box = sandbox;
       await timed('copy', () => box.putFiles(dir, REPO_ROOT));
@@ -649,7 +659,7 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
         testCommand,
         auth,
         onEvent,
-        ...(codexModel ? { model: codexModel } : {}),
+        ...codexOptions,
       });
     });
     if (killed) return await finish(diskLimit(killed));

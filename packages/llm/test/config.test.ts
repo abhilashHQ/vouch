@@ -61,6 +61,15 @@ describe('loadGatewayConfig', () => {
 });
 
 describe('createLLM', () => {
+  it('writes for a Codex chat with the default model, not the ChatGPT one', () => {
+    const llm = createLLM(
+      { LLM_PROVIDER: 'mock' },
+      { engine: 'codex', model: 'gpt-x' },
+      { tenantId: 't' },
+    );
+    expect(llm).toMatchObject({ provider: 'mock', model: 'mock' });
+  });
+
   it('goes straight to the provider without GATEWAY_URLS', () => {
     const llm = createLLM({ LLM_PROVIDER: 'mock' }, { model: 'm2' }, { tenantId: 't' });
     expect(llm).toMatchObject({ provider: 'mock', model: 'm2' });

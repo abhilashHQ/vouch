@@ -7,7 +7,9 @@ import {
   completeRun,
   getRunForTenant,
   getSession,
+  publishModels,
   recordPullRequest,
+  withdrawModels,
 } from '@tarebox/db';
 import { claimRun, reset, testDb, type TestDb } from '@tarebox/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -271,6 +273,51 @@ describe('sessions', () => {
     );
     const next = await post(`/sessions/${id}/messages`, { message: 'go' });
     expect(next.body.run).toMatchObject({ mode: 'auto' });
+  });
+
+  it('takes a different model for each message, and keeps the last one', async () => {
+    const first = { engine: 'codex', model: 'gpt-x', effort: 'high', fast: true };
+    const { session, run } = (await post('/sessions', { ...start, config: first })).body;
+    expect(run!.config).toEqual(first);
+    await finish(run!.id);
+
+    const second = { provider: 'gemini', model: 'g' };
+    const next = await post(`/sessions/${session!.id}/messages`, {
+      message: 'go',
+      mode: 'edits',
+      config: second,
+    });
+    expect(next.status).toBe(201);
+    expect(next.body.run!.config).toEqual(second);
+    await finish(next.body.run!.id);
+
+    const last = await post(`/sessions/${session!.id}/messages`, { message: 'again' });
+    expect(last.body.run!.config).toEqual(second);
+    const turns = (await api(`/sessions/${session!.id}`)).body.session!.turns as ApiRun[];
+    expect(turns[0]!.config).toEqual(first);
+  });
+
+  it('refuses a level or speed the listed model does not have', async () => {
+    await publishModels(db, 'codex', [{ id: 'gpt-x', label: 'GPT-X', efforts: ['low'] }]);
+    expect((await api('/models')).body.models).toEqual({
+      codex: [{ id: 'gpt-x', label: 'GPT-X', efforts: ['low'] }],
+    });
+    const ask = (config: object) =>
+      post('/sessions', { ...start, config: { engine: 'codex', model: 'gpt-x', ...config } });
+    expect((await ask({ effort: 'ultra' })).body.message).toBe(
+      'GPT-X has no ultra reasoning level',
+    );
+    expect((await ask({ fast: true })).status).toBe(400);
+    expect((await ask({ effort: 'low"\nx=1' })).status).toBe(400);
+    const { status, body } = await ask({ effort: 'low' });
+    expect(status).toBe(201);
+    await finish(body.run!.id);
+    const again = await post(`/sessions/${body.session!.id}/messages`, {
+      message: 'go',
+      config: { engine: 'codex', model: 'gpt-x', effort: 'max' },
+    });
+    expect(again.status).toBe(400);
+    await withdrawModels(db, 'codex');
   });
 
   it('validates input and reports unknown sessions', async () => {

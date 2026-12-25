@@ -11,6 +11,7 @@ import {
   installationIds,
   linkInstallation,
   listInstallations,
+  listModels,
   tenantForKey,
   commitRefusal,
   createCommit,
@@ -23,6 +24,8 @@ import {
   listRunEvents,
   listRunsForTenant,
   listSessions,
+  type ModelCatalog,
+  type Settings,
 } from '@tarebox/db';
 import { carrier } from '@tarebox/telemetry';
 import express, { type ErrorRequestHandler, type Express } from 'express';
@@ -58,10 +61,22 @@ const codexRefusal = {
   message: "the Codex engine can't stop for approvals; use plan or auto",
 };
 
-const configFrom = ({ provider, model }: { provider?: string; model?: string }) => ({
+const configFrom = ({ provider, ...rest }: Settings) => ({
   ...(provider === 'codex' ? { engine: 'codex' } : provider ? { provider } : {}),
-  ...(model ? { model } : {}),
+  ...rest,
 });
+
+/** Why the picked model can't run with these options, going by what it's listed with. */
+function optionRefusal(config: Record<string, unknown>, catalog: ModelCatalog): string | null {
+  const provider = config.engine === 'codex' ? 'codex' : config.provider;
+  const model = catalog[String(provider)]?.find((m) => m.id === config.model);
+  if (!model) return null;
+  if (typeof config.effort === 'string' && !model.efforts?.includes(config.effort)) {
+    return `${model.label} has no ${config.effort} reasoning level`;
+  }
+  if (config.fast && !model.fast) return `${model.label} has no fast mode`;
+  return null;
+}
 
 const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, _next) => {
   if (err instanceof QuotaExceededError) {
@@ -223,6 +238,11 @@ export function createApp(deps: AppDeps): Express {
       res.status(400).json(codexRefusal);
       return;
     }
+    const why = optionRefusal(config, await listModels(deps.db));
+    if (why) {
+      res.status(400).json({ error: 'option_unsupported', message: why });
+      return;
+    }
     const { session, run } = await createSession(
       deps.db,
       {
@@ -232,6 +252,10 @@ export function createApp(deps: AppDeps): Express {
       req.tenant.id,
     );
     res.status(201).location(`/sessions/${session.id}`).json({ session, run });
+  });
+
+  app.get('/models', async (_req, res) => {
+    res.json({ models: await listModels(deps.db) });
   });
 
   app.get('/settings', async (req, res) => {
@@ -373,8 +397,12 @@ export function createApp(deps: AppDeps): Express {
       res.status(409).json({ error: 'nothing_to_commit', message: why });
       return;
     }
-    const llm = deps.createLLM ? deps.createLLM(session.config, { tenantId: req.tenant.id }) : null;
-    res.json({ message: await draftCommitMessage(session, llm) });
+    res.json({
+      message: await draftCommitMessage(
+        session,
+        () => deps.createLLM?.(session.config, { tenantId: req.tenant.id }) ?? null,
+      ),
+    });
   });
 
   app.post('/sessions/:id/commits', async (req, res) => {
@@ -452,19 +480,25 @@ export function createApp(deps: AppDeps): Express {
 
   app.post('/sessions/:id/messages', async (req, res) => {
     const { id } = runIdParam.parse(req.params);
-    const { message, mode: asked } = sendMessageBody.parse(req.body);
+    const { message, mode: asked, config: picked } = sendMessageBody.parse(req.body);
     const session = await getSession(deps.db, id, req.tenant.id);
     if (!session) {
       res.status(404).json({ error: 'not_found' });
       return;
     }
-    const codex = session.config.engine === 'codex';
+    const config = picked && definedOnly(picked);
+    const codex = (config ?? session.config).engine === 'codex';
     const mode = asked ?? (codex ? 'auto' : undefined);
     if (codex && mode && APPROVAL_MODES.has(mode)) {
       res.status(400).json(codexRefusal);
       return;
     }
-    const result = await addTurn(deps.db, id, message, mode, carrier(), req.tenant.id);
+    const why = config && optionRefusal(config, await listModels(deps.db));
+    if (why) {
+      res.status(400).json({ error: 'option_unsupported', message: why });
+      return;
+    }
+    const result = await addTurn(deps.db, id, message, mode, carrier(), req.tenant.id, config);
     if (!result.ok) {
       res
         .status(result.reason === 'busy' ? 409 : 404)

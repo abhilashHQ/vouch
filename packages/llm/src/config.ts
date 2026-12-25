@@ -160,13 +160,15 @@ export function createProvider(config: LLMConfig): LLMProvider {
  */
 export function createLLM(
   env: NodeJS.ProcessEnv,
-  overrides: { provider?: unknown; model?: unknown },
+  overrides: { engine?: unknown; provider?: unknown; model?: unknown },
   scope: LLMScope,
 ): LLMProvider {
+  // A Codex chat's model belongs to the ChatGPT login; text written for it uses the default model.
+  const { provider: picked, model: named } = overrides.engine === 'codex' ? {} : overrides;
   const merged = {
     ...env,
-    ...(typeof overrides.provider === 'string' ? { LLM_PROVIDER: overrides.provider } : {}),
-    ...(typeof overrides.model === 'string' ? { LLM_MODEL: overrides.model } : {}),
+    ...(typeof picked === 'string' ? { LLM_PROVIDER: picked } : {}),
+    ...(typeof named === 'string' ? { LLM_MODEL: named } : {}),
   };
   const gateway = loadGatewayConfig(env);
   if (!gateway) return createProvider(loadLLMConfig(merged));

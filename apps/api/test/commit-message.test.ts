@@ -50,7 +50,7 @@ describe('draftCommitMessage', () => {
   it('asks the model about only what changed since the last commit', async () => {
     const llm = reply('Add c helper');
     const s = session([file('a.js', 'one'), file('a.js', 'one') + file('c.js', 'one')], 1);
-    expect(await draftCommitMessage(s, llm)).toBe('Add c helper');
+    expect(await draftCommitMessage(s, () => llm)).toBe('Add c helper');
     const sent = llm.calls[0]!.messages[0]!.content[0];
     const text = sent?.type === 'text' ? sent.text : '';
     expect(text).toContain('What was asked:\n- ask 2');
@@ -69,7 +69,7 @@ describe('draftCommitMessage', () => {
       ],
       [`Add ${'x'.repeat(100)}`, `Add ${'x'.repeat(68)}`],
     ] as const) {
-      expect(await draftCommitMessage(session([file('a.js', 'one')], null), reply(raw))).toBe(
+      expect(await draftCommitMessage(session([file('a.js', 'one')], null), () => reply(raw))).toBe(
         clean,
       );
     }
@@ -77,10 +77,10 @@ describe('draftCommitMessage', () => {
 
   it('falls back to naming the files when there is no model or it fails', async () => {
     const s = session([file('src/strings.js', 'one')], null);
-    expect(await draftCommitMessage(s, null)).toBe('Update src/strings.js');
+    expect(await draftCommitMessage(s, () => null)).toBe('Update src/strings.js');
     const broken = createMockProvider(() => {
       throw new Error('down');
     });
-    expect(await draftCommitMessage(s, broken)).toBe('Update src/strings.js');
+    expect(await draftCommitMessage(s, () => broken)).toBe('Update src/strings.js');
   });
 });
