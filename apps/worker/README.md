@@ -66,8 +66,9 @@ pnpm --filter @tarebox/worker dev
    (`mode: 'ask'`) runs the agent read-only; if its diff still differs from the previous turn's,
    the turn ends as `ask_changed_files` without recording the changes, and it skips verification, since
    nothing changed.
-7. **Diff.** `git add -A && git diff --cached --binary`, so new files and binary changes are
-   included and the patch can be applied by the next turn. `node_modules` is always left out,
+7. **Diff.** `git add -A && git diff --cached --binary <cloned commit>`, so new files, binary
+   changes and anything the agent committed itself are included and the patch can be applied by the
+   next turn. Over 8 MB the turn ends as `diff_too_large` instead of saving part of a patch. `node_modules` is always left out,
    even when the repo doesn't ignore it: it is added to the sandbox's `.git/info/exclude` (local
    to the clone, never part of a diff). An earlier version excluded it with a `':!node_modules'`
    pathspec instead, which makes `git add` fail when the repo already ignores `node_modules` and
@@ -289,11 +290,11 @@ step, so a cancelled run stuck on a hanging model kept its worker and sandbox fo
 now it stops within a couple of seconds. Polling is the simple version; a Redis pub/sub cancel
 message would make it instant.
 
-| Outcome     | When                                                                                                            |
-| ----------- | --------------------------------------------------------------------------------------------------------------- |
-| `succeeded` | The agent replied with `finish`, and the tests pass if there is a test command.                                 |
-| `failed`    | `tests_failed`, or the agent stopped early (`max_steps`, `budget`, `no_tool_call`, ...).                        |
-| `error`     | `clone_failed`, `apply_failed`, `setup_failed`, `disk_limit`, `llm_<kind>` (e.g. `llm_rate_limit`), `internal`. |
+| Outcome     | When                                                                                                                              |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `succeeded` | The agent replied with `finish`, and the tests pass if there is a test command.                                                   |
+| `failed`    | `tests_failed`, or the agent stopped early (`max_steps`, `budget`, `no_tool_call`, ...).                                          |
+| `error`     | `clone_failed`, `apply_failed`, `setup_failed`, `disk_limit`, `diff_too_large`, `llm_<kind>` (e.g. `llm_rate_limit`), `internal`. |
 
 Failed runs keep the diff and the tail of the test output in `failure_detail`.
 
