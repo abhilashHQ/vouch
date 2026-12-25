@@ -1,9 +1,10 @@
 import { ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getSession, runEventsFor } from '@/lib/api';
+import { getSession, listModels, runEventsFor } from '@/lib/api';
 import { parseDiff } from '@/lib/diff';
 import { repoName, tokens } from '@/lib/format';
+import { describeModel } from '@/lib/models';
 import { publishing, shipState } from '@/lib/ship';
 import { ACTIVE, type Run, type RunEvent, type Session } from '@/lib/types';
 import { card } from '@/lib/ui';
@@ -29,12 +30,14 @@ function Turn({
   events,
   work,
   fixable,
+  model,
 }: {
   run: Run;
   events: RunEvent[];
   /** The checks cover the whole chat's diff, so only the newest working turn shows them. */
   work: boolean;
   fixable: boolean;
+  model: string | null;
 }) {
   const active = ACTIVE.includes(run.status);
   const plan = run.mode === 'plan' && !!run.repoUrl;
@@ -61,7 +64,8 @@ function Turn({
           <Verify run={run} />
           <Outcome run={run} />
           {work && <Checks run={run} fixable={fixable} />}
-          <div className="flex h-6 items-center gap-3 text-xs text-muted">
+          <div className="flex min-h-6 flex-wrap items-center gap-x-3 text-xs text-muted">
+            {model && <span>{model}</span>}
             <span className="tabular-nums">
               {tokens(run.inputTokens + run.outputTokens)} tokens
             </span>
@@ -108,7 +112,8 @@ function latestDiff(turns: Run[]): string | null {
 
 export async function ChatView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const res = await getSession(id);
+  const [res, models] = await Promise.all([getSession(id), listModels()]);
+  const catalog = models.ok ? models.data.models : {};
   if (!res.ok) {
     if (res.status === 404 || res.status === 400) notFound();
     return (
@@ -183,6 +188,7 @@ export async function ChatView({ params }: { params: Promise<{ id: string }> }) 
                     events={trace?.ok ? trace.data.events : []}
                     work={run === work}
                     fixable={run === last}
+                    model={describeModel(run.config, catalog)}
                   />
                 );
               })}
@@ -199,6 +205,7 @@ export async function ChatView({ params }: { params: Promise<{ id: string }> }) 
               repo={session.repoUrl !== null}
               defaultMode={last?.mode ?? 'confirm'}
               config={session.config}
+              catalog={catalog}
             />
           </div>
         </PendingTurnProvider>

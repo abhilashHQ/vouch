@@ -4,10 +4,11 @@ import { ArrowUp, Square } from 'lucide-react';
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { cancelRunAction, sendMessageAction } from '@/app/actions';
 import { useShowPendingTurn } from '@/components/pending-turn';
-import type { FormState, RunMode, Session } from '@/lib/types';
+import { pickFrom, startingPick } from '@/lib/models';
+import type { Config, FormState, ModelCatalog, RunMode } from '@/lib/types';
 import { composer, send } from '@/lib/ui';
 import { ModePicker } from './mode-picker';
-import { ModelLink } from './model-link';
+import { ModelPicker } from './model-picker';
 
 export function grow(el: HTMLTextAreaElement | null, max = 240) {
   if (!el) return;
@@ -16,20 +17,28 @@ export function grow(el: HTMLTextAreaElement | null, max = 240) {
   el.style.height = `${Math.min(el.scrollHeight + border, max)}px`;
 }
 
+const limitsOf = ({ maxSteps, tokenBudget }: Config): Config => ({
+  ...(maxSteps ? { maxSteps } : {}),
+  ...(tokenBudget ? { tokenBudget } : {}),
+});
+
 export function Composer({
   sessionId,
   activeRunId,
   repo,
   defaultMode,
   config,
+  catalog,
 }: {
   sessionId: string;
   activeRunId: string | null;
   repo: boolean;
   defaultMode: RunMode;
-  config: Session['config'];
+  config: Config;
+  catalog: ModelCatalog;
 }) {
   const [mode, setMode] = useState(defaultMode);
+  const [pick, setPick] = useState(() => startingPick(pickFrom(config), catalog));
   const showPending = useShowPendingTurn();
   const form = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -93,11 +102,17 @@ export function Composer({
             <ModePicker
               mode={mode}
               onChange={setMode}
-              approvals={config.engine !== 'codex'}
+              approvals={pick?.provider !== 'codex'}
               disabled={busy || pending}
             />
           )}
-          <ModelLink config={config} />
+          <ModelPicker
+            pick={pick}
+            onPick={setPick}
+            catalog={catalog}
+            extra={limitsOf(config)}
+            disabled={busy || pending}
+          />
           {busy ? (
             <button
               formAction={cancelRunAction.bind(null, activeRunId)}

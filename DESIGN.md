@@ -75,7 +75,9 @@ everything else is ink.
 - **Commit bar**: an editable message, then Commit and Create PR. The message is drafted once per turn, when
   its box is focused or a button is pressed with it empty. That first press shows the draft, and the
   second one commits it. When the buttons can't be used, the line next to them says why.
-- **The model** is chosen in settings only. In a composer it's a link there.
+- **The model** is picked in the composer, for the next message: a model menu grouped by provider, a
+  reasoning menu with only the levels that model has, and a fast toggle where it has one. A reply's
+  footer names what it ran on.
 - Buttons, fields, cards and composers come from `lib/ui.ts`. Icons are `lucide-react` at 16px. Company
   marks are `components/brand-logo.tsx`.
 

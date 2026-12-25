@@ -36,7 +36,7 @@ export const send =
   'grid size-7 shrink-0 place-items-center rounded-lg bg-brand text-white transition-colors hover:bg-brand/90 disabled:pointer-events-none disabled:bg-hover disabled:text-faint';
 
 export const composer = {
-  box: 'rounded-xl border border-line-strong bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.04)] focus-within:border-faint',
+  box: 'relative rounded-xl border border-line-strong bg-surface shadow-[0_1px_2px_rgb(0_0_0/0.04)] focus-within:border-faint',
   input:
     'no-scrollbar block w-full resize-none bg-transparent px-4 pt-3 outline-none placeholder:text-faint disabled:text-muted',
 };

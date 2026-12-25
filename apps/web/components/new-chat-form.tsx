@@ -14,16 +14,27 @@ import Link from 'next/link';
 import { Suspense, use, useActionState, useEffect, useRef, useState } from 'react';
 import { branchesAction, createSessionAction } from '@/app/actions';
 import { ago } from '@/lib/format';
-import type { FormState, GitHubAccount, InstalledRepo, RunMode, Settings } from '@/lib/types';
+import { pickFrom, startingPick, type Pick } from '@/lib/models';
+import type {
+  FormState,
+  GitHubAccount,
+  InstalledRepo,
+  ModelCatalog,
+  RunMode,
+  Settings,
+} from '@/lib/types';
 import { composer, send } from '@/lib/ui';
 import { BrandLogo } from './brand-logo';
 import { DEFAULT_MODE, ModePicker, useRememberedMode } from './mode-picker';
 import { grow } from './composer';
-import { ModelLink } from './model-link';
+import { ModelPicker } from './model-picker';
 import { Picker } from './picker';
 
 export type RepoList =
   { accounts: GitHubAccount[]; repos: InstalledRepo[]; installUrl: string } | { error: string };
+
+/** The settings the last message went out with, and what there is to pick from. */
+export type Models = { last: Settings; catalog: ModelCatalog };
 
 const SUGGESTIONS: { Icon: LucideIcon; title: string; prompt: string }[] = [
   { Icon: MapIcon, title: 'Map the codebase', prompt: 'Explain how this codebase is structured' },
@@ -204,42 +215,50 @@ function BranchField({
   );
 }
 
-function ModeField({
-  settings,
+function RunFields({
+  models,
   repo,
   mode,
   onMode,
   disabled,
 }: {
-  settings: Promise<Settings>;
+  models: Promise<Models>;
   repo: boolean;
   mode: RunMode;
   onMode: (mode: RunMode) => void;
   disabled: boolean;
 }) {
-  const config = use(settings);
+  const { last, catalog } = use(models);
+  const [picked, setPicked] = useState<Pick>();
+  const pick = picked ?? startingPick(pickFrom(last), catalog);
   return (
     <>
       {repo && (
         <ModePicker
           mode={mode}
           onChange={onMode}
-          approvals={config.provider !== 'codex'}
+          approvals={pick?.provider !== 'codex'}
           disabled={disabled}
           side="bottom"
         />
       )}
-      <ModelLink config={config} />
+      <ModelPicker
+        pick={pick}
+        onPick={setPicked}
+        catalog={catalog}
+        disabled={disabled}
+        side="bottom"
+      />
     </>
   );
 }
 
 export function NewChatForm({
   repos,
-  settings,
+  models,
 }: {
   repos: Promise<RepoList>;
-  settings: Promise<Settings>;
+  models: Promise<Models>;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createSessionAction, {});
   const [repo, setRepo] = useState<InstalledRepo | null>(null);
@@ -283,8 +302,8 @@ export function NewChatForm({
         )}
         <div className="flex h-11 items-center gap-1 p-2">
           <Suspense fallback={<span className="flex-1" />}>
-            <ModeField
-              settings={settings}
+            <RunFields
+              models={models}
               repo={repo !== null}
               mode={mode}
               onMode={setMode}

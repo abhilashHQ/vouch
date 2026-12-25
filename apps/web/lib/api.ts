@@ -5,7 +5,9 @@ import {
   ACTIVE,
   type Commit,
   type GitHubAccount,
+  type Config,
   type InstalledRepo,
+  type ModelCatalog,
   type Run,
   type RunEvent,
   type RunMode,
@@ -102,11 +104,12 @@ export const createCommit = (id: string, message: string) =>
   });
 export const publishSession = (id: string) =>
   call<{ session: Session }>(`/sessions/${id}/publish`, { method: 'POST' });
-export const sendMessage = (id: string, message: string, mode?: RunMode) =>
+export const sendMessage = (id: string, message: string, mode?: RunMode, config?: Config) =>
   call<{ run: Run }>(`/sessions/${id}/messages`, {
     method: 'POST',
-    body: JSON.stringify({ message, mode }),
+    body: JSON.stringify({ message, mode, config }),
   });
+export const listModels = () => call<{ models: ModelCatalog }>('/models');
 export const getSettings = () => call<{ settings: Settings }>('/settings');
 export const saveSettings = (settings: Settings) =>
   call<{ settings: Settings }>('/settings', { method: 'PUT', body: JSON.stringify(settings) });
