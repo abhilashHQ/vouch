@@ -8,6 +8,7 @@ import {
   getRunForTenant,
   getSession,
   recordPullRequest,
+  setPublishState,
 } from '@tarebox/db';
 import { claimRun, reset, testDb, type TestDb } from '@tarebox/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -21,6 +22,7 @@ let server: Server;
 let base: string;
 let authorization: string;
 let published: PublishJobData[];
+let onEnqueue: ((job: PublishJobData) => Promise<void>) | undefined;
 let checks: Record<string, boolean>;
 
 beforeAll(async () => {
@@ -28,9 +30,9 @@ beforeAll(async () => {
   authorization = `Bearer ${await createApiKey(db, DEFAULT_TENANT_ID)}`;
   const app = createApp({
     db,
-    enqueuePublish: (job) => {
+    enqueuePublish: async (job) => {
+      await onEnqueue?.(job);
       published.push(job);
-      return Promise.resolve();
     },
     createLLM: () =>
       createMockProvider(() => ({ content: [{ type: 'text', text: 'Add isBlank helper' }] })),
@@ -48,6 +50,7 @@ afterAll(() => {
 beforeEach(async () => {
   await reset(db);
   published = [];
+  onEnqueue = undefined;
   checks = { db: true, redis: true };
 });
 
@@ -312,6 +315,31 @@ describe('POST /sessions/:id/publish', () => {
     expect(published).toEqual([{ sessionId: id, turn: 1, openPullRequest: true }]);
   });
 
+  it('says so when the publish cannot be queued, and lets the user retry', async () => {
+    const id = await chatWith({ status: 'succeeded', diff: 'diff --git a/a b/a\n' });
+    await post(`/sessions/${id}/commits`, { message: 'Change a' });
+    onEnqueue = () => Promise.reject(new Error('Redis is down'));
+    const res = await post(`/sessions/${id}/publish`, {});
+    expect(res).toMatchObject({ status: 503, body: { error: 'queue_unavailable' } });
+    expect(res.body.message).toBeTruthy();
+    expect(await getSession(db, id, DEFAULT_TENANT_ID)).toMatchObject({
+      publishState: 'failed',
+      publishError: res.body.message,
+    });
+
+    onEnqueue = undefined;
+    expect((await post(`/sessions/${id}/publish`, {})).status).toBe(202);
+    expect((await getSession(db, id, DEFAULT_TENANT_ID))?.publishState).toBe('queued');
+  });
+
+  it('keeps the outcome of a publish that finishes before the request does', async () => {
+    const id = await chatWith({ status: 'succeeded', diff: 'diff --git a/a b/a\n' });
+    await post(`/sessions/${id}/commits`, { message: 'Change a' });
+    onEnqueue = () => setPublishState(db, id, 'pushed', DEFAULT_TENANT_ID);
+    await post(`/sessions/${id}/publish`, {});
+    expect((await getSession(db, id, DEFAULT_TENANT_ID))?.publishState).toBe('pushed');
+  });
+
   it("refuses while the latest turn's tests fail, with the reason", async () => {
     const id = await chatWith({ status: 'failed', failureKind: 'tests_failed', diff: 'd' });
     const res = await post(`/sessions/${id}/publish`, {});
@@ -375,6 +403,26 @@ describe('commits', () => {
     await recordPullRequest(db, id, { prNumber: 2, prUrl: 'https://github.com/x/y/pull/2' });
     await post(`/sessions/${id}/commits`, { message: 'Add isBlank' });
     expect(published).toEqual([{ sessionId: id, turn: 1, openPullRequest: false }]);
+    expect((await getSession(db, id, DEFAULT_TENANT_ID))?.publishState).toBe('queued');
+  });
+
+  it('keeps the commit and marks the push failed when it cannot be queued', async () => {
+    const id = await chatWith(diff);
+    await recordPullRequest(db, id, { prNumber: 2, prUrl: 'https://github.com/x/y/pull/2' });
+    onEnqueue = () => Promise.reject(new Error('Redis is down'));
+    expect((await post(`/sessions/${id}/commits`, { message: 'Add isBlank' })).status).toBe(201);
+    const session = await getSession(db, id, DEFAULT_TENANT_ID);
+    expect(session?.commits).toHaveLength(1);
+    expect(session?.publishState).toBe('failed');
+    expect(session?.publishError).toBeTruthy();
+  });
+
+  it('keeps the outcome of a push that finishes before the request does', async () => {
+    const id = await chatWith(diff);
+    await recordPullRequest(db, id, { prNumber: 2, prUrl: 'https://github.com/x/y/pull/2' });
+    onEnqueue = () => setPublishState(db, id, 'pushed', DEFAULT_TENANT_ID);
+    await post(`/sessions/${id}/commits`, { message: 'Add isBlank' });
+    expect((await getSession(db, id, DEFAULT_TENANT_ID))?.publishState).toBe('pushed');
   });
 });
 

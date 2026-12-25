@@ -9,6 +9,7 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "tsc",
+    "test": "vitest run --exclude '**/*.int.test.ts'",
     "test:integration": "vitest run .int.test"
   },
   "dependencies": {

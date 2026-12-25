@@ -6,15 +6,19 @@ themselves are not queued here: workers claim them from Postgres (ADR 0018), whi
 everything durable about a run.
 
 ```ts
-import { createPublishQueue, createRedis, enqueuePublish } from '@tarebox/queue';
+import { createRequestRedis, enqueuePublish } from '@tarebox/queue';
 
-const redis = createRedis(); // REDIS_URL
-const queue = createPublishQueue(redis);
-await enqueuePublish(queue, { sessionId, turn, openPullRequest: true });
+const redis = createRequestRedis(); // REDIS_URL
+await enqueuePublish(redis, { sessionId, turn, openPullRequest: true });
 ```
 
-`createRedis(url?)` returns an ioredis connection with `maxRetriesPerRequest: null`, which BullMQ
-workers require.
+Two kinds of connection:
+
+- `createRedis(url?)` waits: a command sent while Redis is down is held until it is back. BullMQ
+  workers require that (`maxRetriesPerRequest: null`), and blocking reads need it.
+- `createRequestRedis(url?)` fails: a command rejects when Redis is down, or after 5 s without an
+  answer, and is not sent later. The API uses it for anything a request waits on, so an outage is a
+  `503` and not a request that hangs.
 
 ## Publish queue
 

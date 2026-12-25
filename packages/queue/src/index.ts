@@ -9,19 +9,34 @@ export function createRedis(url = process.env.REDIS_URL ?? 'redis://localhost:63
   return new Redis(url, { maxRetriesPerRequest: null });
 }
 
-export function createPublishQueue(connection: Redis) {
-  return new Queue<PublishJobData>(PUBLISH_QUEUE, { connection });
+/**
+ * A connection for work someone is waiting on. Commands fail when Redis is down or stops answering,
+ * where `createRedis` holds them until it is back, and a failed command is never sent later. Not for
+ * blocking reads, which outlast the timeout.
+ */
+export function createRequestRedis(
+  url = process.env.REDIS_URL ?? 'redis://localhost:6379',
+  commandTimeout = 5000,
+) {
+  return new Redis(url, { enableOfflineQueue: false, maxRetriesPerRequest: 0, commandTimeout });
 }
 
-export async function enqueuePublish(
-  queue: Queue<PublishJobData>,
-  data: PublishJobData,
-): Promise<void> {
-  await queue.add('publish', data, {
-    jobId: `${data.sessionId}-${data.turn}-${data.openPullRequest ? 'pr' : 'push'}`,
-    removeOnComplete: true,
-    removeOnFail: true,
-  });
+/** Takes a `createRequestRedis` connection, and rejects when the job could not be queued. */
+export async function enqueuePublish(redis: Redis, data: PublishJobData): Promise<void> {
+  // BullMQ waits for a connection without a limit, whatever the client's own timeouts are.
+  if (redis.status !== 'ready') throw new Error(`Redis is not ready (${redis.status})`);
+  // One per job: a queue whose first contact with Redis fails keeps failing after Redis is back.
+  const queue = new Queue<PublishJobData>(PUBLISH_QUEUE, { connection: redis });
+  queue.on('error', () => {});
+  try {
+    await queue.add('publish', data, {
+      jobId: `${data.sessionId}-${data.turn}-${data.openPullRequest ? 'pr' : 'push'}`,
+      removeOnComplete: true,
+      removeOnFail: true,
+    });
+  } finally {
+    await queue.close();
+  }
 }
 
 export { markWorkerAlive, markWorkerGone, WORKER_TTL_MS, workerAlive } from './workers.ts';

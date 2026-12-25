@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createDb, ensureDefaultKey, tenantServiceGlobal } from '@tarebox/db';
 import { githubApp } from '@tarebox/github';
 import { createLLM } from '@tarebox/llm';
-import { createPublishQueue, createRedis, enqueuePublish, readLive } from '@tarebox/queue';
+import { createRedis, createRequestRedis, enqueuePublish, readLive } from '@tarebox/queue';
 import { carrier, startTelemetry, observeTenantSlotSeconds } from '@tarebox/telemetry';
 import { createApp } from './app.ts';
 import { startApprovalExpiry } from './expiry.ts';
@@ -12,10 +12,9 @@ const telemetry = startTelemetry('tarebox-api');
 const env = loadEnv();
 const { db, pool } = createDb(env.DATABASE_URL);
 if (env.DEFAULT_TENANT_API_KEY) await ensureDefaultKey(db, env.DEFAULT_TENANT_API_KEY);
-const redis = createRedis(env.REDIS_URL);
+const redis = createRequestRedis(env.REDIS_URL);
 observeTenantSlotSeconds(() => tenantServiceGlobal(db));
 const stopExpiry = startApprovalExpiry(db, env.APPROVAL_TIMEOUT_MS, env.RECONCILE_INTERVAL_MS);
-const publishQueue = createPublishQueue(redis);
 
 const ok = (p: Promise<unknown>) =>
   p.then(
@@ -34,11 +33,11 @@ const github =
 const app = createApp({
   db,
   ...(github ? { github } : {}),
-  enqueuePublish: (job) => enqueuePublish(publishQueue, job),
+  enqueuePublish: (job) => enqueuePublish(redis, job),
   createLLM: (config, scope) =>
     createLLM(process.env, config, { ...scope, headers: () => carrier() }),
   live: () => {
-    const conn = redis.duplicate();
+    const conn = createRedis(env.REDIS_URL);
     return {
       read: (runId, after, blockMs) => readLive(conn, runId, after, blockMs),
       close: () => conn.disconnect(),
@@ -58,8 +57,7 @@ async function shutdown(signal: string) {
   console.log(`${signal}: shutting down`);
   server.close();
   await stopExpiry();
-  await publishQueue.close();
-  await redis.quit();
+  redis.disconnect();
   await telemetry.shutdown().catch(() => {});
   await pool.end();
   process.exit(0);
