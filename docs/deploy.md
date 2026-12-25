@@ -161,6 +161,7 @@ nano .env
 | `GITHUB_APP_ID`                           | the GitHub App's id (empty disables publishing)          |
 | `GITHUB_APP_PRIVATE_KEY_FILE`             | `./github-app.pem`                                       |
 | `GITHUB_APP_CLIENT_SECRET`                | turns on Connect GitHub in Settings                      |
+| `KEY_ENCRYPTION_SECRET`                   | turns on API keys in Settings (`openssl rand -hex 32`)   |
 
 The worker wakes on a Postgres `LISTEN`, which needs a direct session. Neon's pooler is PgBouncer
 in transaction mode and drops the subscription, so the worker refuses to start when `DATABASE_URL`
@@ -169,6 +170,10 @@ is a `-pooler` host and `DATABASE_URL_UNPOOLED` is empty.
 For an upgrade, stop the API and workers before applying migrations 0016 and 0017.
 The API registers the hash of the web key for the default tenant on startup.
 Keep the raw key in the server environment. Revoked keys stay revoked after a restart.
+
+Back up `KEY_ENCRYPTION_SECRET` with the password. It opens the API keys saved in Settings
+([ADR 0021](decisions/0021-workspace-provider-keys.md)), so if it is lost or changed they have to be
+added again.
 
 Private repositories and publishing need a connected GitHub account. Add
 `https://<domain>/github/callback` as a callback URL and `https://<domain>/github/setup` as the setup

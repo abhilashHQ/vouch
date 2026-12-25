@@ -12,6 +12,8 @@ import {
   draftCommit,
   listBranches,
   publishSession,
+  removeProviderKey,
+  saveProviderKey,
   saveSettings,
   sendMessage,
   type ApiError,
@@ -20,7 +22,7 @@ import { APP_NAME } from '@/lib/brand';
 import { settingsUrl, startApproval } from '@/lib/github-flow';
 import { requireSession } from '@/lib/session';
 import { pickFrom } from '@/lib/models';
-import type { Config, FormState, RunMode } from '@/lib/types';
+import type { Config, FormState, KeyedProviderId, RunMode } from '@/lib/types';
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? '').trim();
 
@@ -94,6 +96,34 @@ export async function disconnectGitHubAction(id: number): Promise<void> {
   const res = await disconnectGitHub(id);
   // Already gone, say from another tab, is the state they asked for.
   redirect(settingsUrl(res.ok || res.status === 404 ? 'disconnected' : 'failed'));
+}
+
+export async function saveProviderKeyAction(
+  provider: KeyedProviderId,
+  _prev: FormState,
+  form: FormData,
+): Promise<FormState> {
+  await requireSession();
+  const apiKey = text(form, 'apiKey');
+  if (!apiKey) return { error: 'Paste a key first.' };
+  const res = await saveProviderKey(provider, apiKey);
+  if (!res.ok) {
+    const malformed = res.body.issues?.some((i) => i.path === 'apiKey');
+    return {
+      error: malformed ? "That doesn't look like an API key." : describe(res.status, res.body),
+    };
+  }
+  refresh();
+  return { sent: Date.now() };
+}
+
+export async function removeProviderKeyAction(provider: KeyedProviderId): Promise<FormState> {
+  await requireSession();
+  const res = await removeProviderKey(provider);
+  // Already gone, say from another tab, is the state they asked for.
+  if (!res.ok && res.status !== 404) return { error: describe(res.status, res.body) };
+  refresh();
+  return { sent: Date.now() };
 }
 
 export async function branchesAction(

@@ -41,9 +41,20 @@ describe('startingPick', () => {
     expect(startingPick(null, {})).toBeNull();
   });
 
-  it('keeps a model that is not listed', () => {
-    const old = { provider: 'openrouter' as const, model: 'a/b', effort: 'high' };
+  it('keeps a model its provider no longer lists, but moves on when the provider is gone', () => {
+    const old = { provider: 'gemini' as const, model: 'old', effort: 'high' };
     expect(startingPick(old, catalog)).toEqual(old);
+    expect(startingPick({ ...old, provider: 'openrouter' }, catalog)).toMatchObject({
+      provider: 'codex',
+      model: 'big',
+    });
+  });
+
+  it('carries the limits along', () => {
+    const limits = { maxSteps: 60, tokenBudget: 1_000_000 };
+    const pick = pickFrom({ provider: 'gemini', model: 'g', ...limits });
+    expect(startingPick(pick, catalog)).toMatchObject(limits);
+    expect(configFrom(switchModel(pick, 'codex', small))).toMatchObject(limits);
   });
 });
 

@@ -246,6 +246,7 @@ function RunFields({
         pick={pick}
         onPick={setPicked}
         catalog={catalog}
+        repo={repo}
         disabled={disabled}
         side="bottom"
       />
@@ -300,7 +301,7 @@ export function NewChatForm({
             {state.error}
           </p>
         )}
-        <div className="flex h-11 items-center gap-1 p-2">
+        <div className="flex min-h-11 flex-wrap items-center gap-1 p-2">
           <Suspense fallback={<span className="flex-1" />}>
             <RunFields
               models={models}

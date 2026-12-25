@@ -64,7 +64,7 @@ export function ModePicker({
   const shown = !approvals && mode !== 'plan' ? 'auto' : mode;
   const current = MODES.find((m) => m.id === shown)!;
   return (
-    <>
+    <div className="min-w-0 max-sm:w-full">
       <input type="hidden" name="mode" value={shown} />
       <Picker
         name="Mode"
@@ -86,6 +86,6 @@ export function ModePicker({
           onChange(id as RunMode);
         }}
       />
-    </>
+    </div>
   );
 }

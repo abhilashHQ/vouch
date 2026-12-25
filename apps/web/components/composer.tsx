@@ -17,11 +17,6 @@ export function grow(el: HTMLTextAreaElement | null, max = 240) {
   el.style.height = `${Math.min(el.scrollHeight + border, max)}px`;
 }
 
-const limitsOf = ({ maxSteps, tokenBudget }: Config): Config => ({
-  ...(maxSteps ? { maxSteps } : {}),
-  ...(tokenBudget ? { tokenBudget } : {}),
-});
-
 export function Composer({
   sessionId,
   activeRunId,
@@ -97,7 +92,7 @@ export function Composer({
             {state.error}
           </p>
         )}
-        <div className="flex items-center gap-1 p-2">
+        <div className="flex flex-wrap items-center gap-1 p-2">
           {repo && (
             <ModePicker
               mode={mode}
@@ -110,7 +105,7 @@ export function Composer({
             pick={pick}
             onPick={setPick}
             catalog={catalog}
-            extra={limitsOf(config)}
+            repo={repo}
             disabled={busy || pending}
           />
           {busy ? (

@@ -6,7 +6,8 @@ x-logging: &logging
     max-size: 10m
     max-file: '3'
 
-# api and worker name a model and call the gateway; only the gateway holds provider keys (ADR 0019)
+# api and worker name a model and call the gateway, which holds the provider keys (ADR 0019). Keys
+# saved in Settings are sealed by the api and opened by the gateway; the worker can't (ADR 0021).
 x-llm: &llm
   LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
   LLM_MODEL: ${LLM_MODEL:-}
@@ -63,6 +64,7 @@ services:
       GITHUB_APP_ID: ${GITHUB_APP_ID:-}
       GITHUB_APP_PRIVATE_KEY_PATH: ${GITHUB_APP_ID:+/run/secrets/github-app}
       GITHUB_APP_CLIENT_SECRET: ${GITHUB_APP_CLIENT_SECRET:-}
+      KEY_ENCRYPTION_SECRET: ${KEY_ENCRYPTION_SECRET:-}
     secrets:
       - github-app
     depends_on:
@@ -89,6 +91,8 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      KEY_ENCRYPTION_SECRET: ${KEY_ENCRYPTION_SECRET:-}
+      OWN_KEY_CEILING: ${OWN_KEY_CEILING:-8}
     mem_limit: 256m
     restart: unless-stopped
     logging: *logging

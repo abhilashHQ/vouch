@@ -12,7 +12,18 @@ export type Pick = {
   model?: string;
   effort?: string;
   fast?: boolean;
+  maxSteps?: number;
+  tokenBudget?: number;
 };
+
+/** How far a turn on an API key may go. ChatGPT's turns have their own limits. */
+export const LIMITS = {
+  maxSteps: { choices: [15, 30, 60, 100], standard: 30 },
+  tokenBudget: {
+    choices: [250_000, 500_000, 1_000_000, 2_000_000, 5_000_000],
+    standard: 500_000,
+  },
+} as const;
 
 const EFFORTS: Record<string, { label: string; detail: string }> = {
   none: { label: 'None', detail: 'Answers straight away' },
@@ -35,7 +46,13 @@ export function optionFor(pick: Pick | null, catalog: ModelCatalog): ModelOption
   return pick ? catalog[pick.provider]?.find((m) => m.id === pick.model) : undefined;
 }
 
-export function pickFrom({ engine, provider, model, effort, fast }: Config): Pick | null {
+const limitsOf = ({ maxSteps, tokenBudget }: Pick | Config) => ({
+  ...(maxSteps ? { maxSteps } : {}),
+  ...(tokenBudget ? { tokenBudget } : {}),
+});
+
+export function pickFrom(config: Config): Pick | null {
+  const { engine, provider, model, effort, fast } = config;
   const id = engine === 'codex' ? 'codex' : provider;
   if (!isProvider(id)) return null;
   return {
@@ -43,6 +60,7 @@ export function pickFrom({ engine, provider, model, effort, fast }: Config): Pic
     ...(model ? { model } : {}),
     ...(effort ? { effort } : {}),
     ...(fast ? { fast } : {}),
+    ...limitsOf(config),
   };
 }
 
@@ -58,16 +76,21 @@ export function switchModel(from: Pick | null, provider: ProviderId, model: Mode
     model: model.id,
     ...(from?.effort && model.efforts?.includes(from.effort) ? { effort: from.effort } : {}),
     ...(from?.fast && model.fast ? { fast: true } : {}),
+    ...(from ? limitsOf(from) : {}),
   };
 }
 
-/** The pick to open with: what was used last, or the first model there is. */
+/**
+ * The pick to open with: what was used last, or the first model there is. A provider whose key is
+ * gone has nothing left to run on.
+ */
 export function startingPick(last: Pick | null, catalog: ModelCatalog): Pick | null {
-  if (last?.model) {
+  const known = last && catalog[last.provider]?.[0];
+  if (known && last.model) {
     const option = optionFor(last, catalog);
     return option ? switchModel(last, last.provider, option) : last;
   }
-  const provider = last && catalog[last.provider]?.[0] ? last.provider : firstProvider(catalog);
+  const provider = known ? last.provider : firstProvider(catalog);
   return provider ? switchModel(last, provider, catalog[provider]![0]!) : last;
 }
 

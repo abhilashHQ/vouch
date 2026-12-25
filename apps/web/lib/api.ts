@@ -1,5 +1,6 @@
 import 'server-only';
 import { cacheLife } from 'next/cache';
+import { connection } from 'next/server';
 import type { Linked } from './github-connect';
 import {
   ACTIVE,
@@ -7,7 +8,9 @@ import {
   type GitHubAccount,
   type Config,
   type InstalledRepo,
+  type KeyedProviderId,
   type ModelCatalog,
+  type ProviderKey,
   type Run,
   type RunEvent,
   type RunMode,
@@ -41,7 +44,7 @@ const UNREACHABLE: ApiError = {
   message: "Can't reach the API. Is it running?",
 };
 
-async function call<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> {
+async function request<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> {
   let res: Response;
   try {
     res = await fetch(API_URL + path, {
@@ -60,16 +63,26 @@ async function call<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> 
   };
 }
 
+/**
+ * Waits for a real request first. A build has no API to ask, and the error it got would be served
+ * as the page.
+ */
+async function call<T>(path: string, init?: RequestInit): Promise<ApiResult<T>> {
+  await connection();
+  return request<T>(path, init);
+}
+
 export const getRun = (id: string) => call<{ run: Run }>(`/runs/${id}`);
-export const getRunEvents = (id: string) =>
-  call<{ attempt: number; status: string; events: RunEvent[] }>(`/runs/${id}/events?limit=1000`);
 
 type RunEvents = { attempt: number; status: string; events: RunEvent[] };
+
+const eventsPath = (id: string) => `/runs/${id}/events?limit=1000`;
+export const getRunEvents = (id: string) => call<RunEvents>(eventsPath(id));
 
 async function finishedRunEvents(id: string): Promise<RunEvents> {
   'use cache';
   cacheLife('max');
-  const res = await getRunEvents(id);
+  const res = await request<RunEvents>(eventsPath(id));
   if (!res.ok) throw new Error(`run ${id} events: ${res.status}`);
   return res.data;
 }
@@ -110,6 +123,17 @@ export const sendMessage = (id: string, message: string, mode?: RunMode, config?
     body: JSON.stringify({ message, mode, config }),
   });
 export const listModels = () => call<{ models: ModelCatalog }>('/models');
+export const listProviderKeys = () =>
+  call<{ keys: ProviderKey[]; canSave: boolean }>('/provider-keys');
+export const saveProviderKey = (provider: KeyedProviderId, apiKey: string) =>
+  call<{ key: ProviderKey; models: number }>(`/provider-keys/${encodeURIComponent(provider)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ apiKey }),
+  });
+export const removeProviderKey = (provider: KeyedProviderId) =>
+  call<{ removed: string }>(`/provider-keys/${encodeURIComponent(provider)}`, {
+    method: 'DELETE',
+  });
 export const getSettings = () => call<{ settings: Settings }>('/settings');
 export const saveSettings = (settings: Settings) =>
   call<{ settings: Settings }>('/settings', { method: 'PUT', body: JSON.stringify(settings) });

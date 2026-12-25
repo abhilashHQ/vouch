@@ -36,6 +36,7 @@ export function Picker({
   side = 'top',
   align = 'left',
   shape = 'pill',
+  compact = false,
   extra,
 }: {
   /** What is being picked: the caption of a field, and the name screen readers get. */
@@ -43,7 +44,8 @@ export function Picker({
   label: string;
   icon: ReactNode;
   items: PickerItem[];
-  selected: string;
+  /** One id, or one per group. */
+  selected: string | readonly string[];
   onSelect: (id: string) => void;
   placeholder?: string;
   empty?: ReactNode;
@@ -53,6 +55,8 @@ export function Picker({
   side?: 'top' | 'bottom';
   align?: 'left' | 'right';
   shape?: 'pill' | 'field';
+  /** Shows only the icon until it's opened. */
+  compact?: boolean;
   /** An item made from what was typed, after the matches: a pasted URL, a branch not in the list. */
   extra?: (query: string) => PickerItem | null;
 }) {
@@ -118,26 +122,27 @@ export function Picker({
     id: `${id}-list`,
     'aria-label': name,
   } as const;
+  const isSelected = (item: PickerItem) =>
+    typeof selected === 'string' ? item.id === selected : selected.includes(item.id);
   const active = { 'aria-activedescendant': shown[cursor] ? `${id}-${cursor}` : undefined };
 
   return (
-    <div ref={root} className={`min-w-0 ${shape === 'field' ? 'relative' : 'sm:relative'}`}>
+    <div
+      ref={root}
+      className={`${compact ? 'shrink-0' : 'min-w-0'} ${shape === 'field' ? 'relative' : 'sm:relative'}`}
+    >
       <button
         ref={trigger}
         type="button"
         disabled={disabled}
         onClick={() => {
           setOpen((o) => !o);
-          setCursor(
-            Math.max(
-              0,
-              items.findIndex((i) => i.id === selected),
-            ),
-          );
+          setCursor(Math.max(0, items.findIndex(isSelected)));
         }}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={`${name}: ${label}`}
+        title={compact ? `${name}: ${label}` : undefined}
         className={
           shape === 'field'
             ? 'grid h-16 w-full min-w-0 content-center gap-1 px-4 text-left hover:bg-hover disabled:opacity-60'
@@ -147,8 +152,12 @@ export function Picker({
         {shape === 'field' && <span className="text-xs text-muted">{name}</span>}
         <span className="flex w-full min-w-0 items-center gap-1.5 text-[13px] leading-5">
           <span className="shrink-0">{icon}</span>
-          <span className="min-w-0 truncate">{label}</span>
-          <ChevronDown aria-hidden className="size-3 shrink-0 text-faint" />
+          {!compact && (
+            <>
+              <span className="min-w-0 truncate">{label}</span>
+              <ChevronDown aria-hidden className="size-3 shrink-0 text-faint" />
+            </>
+          )}
         </span>
       </button>
       {open && (
@@ -190,7 +199,7 @@ export function Picker({
                 <li
                   id={`${id}-${i}`}
                   role="option"
-                  aria-selected={item.id === selected}
+                  aria-selected={isSelected(item)}
                   aria-disabled={item.disabled}
                   onPointerMove={() => !item.disabled && setCursor(i)}
                   onClick={() => choose(item)}
@@ -198,11 +207,7 @@ export function Picker({
                 >
                   {item.icon && <span className="mt-0.5">{item.icon}</span>}
                   <span className="truncate font-medium">{item.label}</span>
-                  {item.id === selected ? (
-                    <Check aria-hidden className="mt-0.5 size-4" />
-                  ) : (
-                    <span />
-                  )}
+                  {isSelected(item) ? <Check aria-hidden className="mt-0.5 size-4" /> : <span />}
                   {item.detail && (
                     <span className={`text-xs text-muted ${item.icon ? 'col-start-2' : ''}`}>
                       {item.detail}

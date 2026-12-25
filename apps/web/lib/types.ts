@@ -144,7 +144,12 @@ export const PROVIDERS = [
 
 export type ProviderId = (typeof PROVIDERS)[number]['id'];
 
-export type Settings = { provider?: ProviderId; model?: string; effort?: string; fast?: boolean };
+/** Everything but ChatGPT, which signs in on the worker, runs on an API key. */
+export type KeyedProviderId = Exclude<ProviderId, 'codex'>;
+
+export type ProviderKey = { provider: KeyedProviderId; last4: string; savedAt: string };
+
+export type Settings = Omit<Config, 'engine'>;
 
 export type Config = {
   engine?: 'tarebox' | 'codex';
