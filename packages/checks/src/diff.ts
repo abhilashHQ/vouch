@@ -10,6 +10,41 @@ export type FileDiff = {
 
 const LITERAL = /^literal (\d+)$/;
 const HUNK = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/;
+const HEADER = 'diff --git ';
+const QUOTED = /"(?:[^"\\]|\\.)*"$/;
+const ESCAPES: Record<string, string> = {
+  a: '\x07',
+  b: '\b',
+  t: '\t',
+  n: '\n',
+  v: '\v',
+  f: '\f',
+  r: '\r',
+};
+
+/** A path as git writes it: quoted if it has special characters, then a tab if it has a space. */
+function readPath(raw: string): string {
+  const name = raw.replace(/\t$/, '');
+  if (!name.startsWith('"')) return name;
+  const bytes = name
+    .slice(1, -1)
+    .split(/(\\(?:[0-7]{3}|.))/)
+    .map((part) => {
+      if (!part.startsWith('\\')) return Buffer.from(part);
+      const code = part.slice(1);
+      return code.length === 3
+        ? Buffer.from([parseInt(code, 8)])
+        : Buffer.from(ESCAPES[code] ?? code);
+    });
+  return Buffer.concat(bytes).toString('utf8');
+}
+
+/** The only path an empty or binary file has. Both sides match, except in a rename. */
+function headerPath(line: string): string {
+  const names = line.slice(HEADER.length);
+  const quoted = QUOTED.exec(names)?.[0];
+  return (quoted ? readPath(quoted) : names.slice((names.length + 1) / 2)).slice(2);
+}
 
 export function parseDiff(diff: string): FileDiff[] {
   const files: FileDiff[] = [];
@@ -19,10 +54,9 @@ export function parseDiff(diff: string): FileDiff[] {
   let next = 0;
 
   for (const line of diff.split('\n')) {
-    if (line.startsWith('diff --git ')) {
-      const b = line.lastIndexOf(' b/');
+    if (line.startsWith(HEADER)) {
       file = {
-        path: b >= 0 ? line.slice(b + 3) : line.slice(11),
+        path: headerPath(line),
         added: false,
         deleted: false,
         binary: false,
@@ -39,7 +73,8 @@ export function parseDiff(diff: string): FileDiff[] {
     if (!inHunk) {
       if (line.startsWith('new file mode')) file.added = true;
       else if (line.startsWith('deleted file mode')) file.deleted = true;
-      else if (line.startsWith('+++ b/')) file.path = line.slice(6);
+      else if (/^\+\+\+ "?b\//.test(line)) file.path = readPath(line.slice(4)).slice(2);
+      else if (line.startsWith('rename to ')) file.path = readPath(line.slice(10));
       else if (line === 'GIT binary patch') {
         file.binary = true;
         binaryPending = true;
