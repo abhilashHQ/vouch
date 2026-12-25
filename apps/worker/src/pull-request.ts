@@ -49,7 +49,8 @@ export async function describePullRequest(
   try {
     const res = await createLLM()?.complete({
       system: SYSTEM,
-      maxTokens: 600,
+      // Room for a model that reasons first: that counts as output too.
+      maxTokens: 4000,
       messages: [
         {
           role: 'user',

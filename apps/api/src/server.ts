@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { createDb, ensureDefaultKey, tenantServiceGlobal } from '@tarebox/db';
+import {
+  createDb,
+  ensureDefaultKey,
+  keyBox,
+  openProviderKey,
+  tenantServiceGlobal,
+} from '@tarebox/db';
 import { githubApp } from '@tarebox/github';
-import { createLLM } from '@tarebox/llm';
+import { createLLM, listProviderModels, type FindOwnKey } from '@tarebox/llm';
 import { createPublishQueue, createRedis, enqueuePublish, readLive } from '@tarebox/queue';
 import { carrier, startTelemetry, observeTenantSlotSeconds } from '@tarebox/telemetry';
 import { createApp } from './app.ts';
@@ -32,12 +38,18 @@ const github =
       })
     : undefined;
 
+const box = env.KEY_ENCRYPTION_SECRET ? keyBox(env.KEY_ENCRYPTION_SECRET) : undefined;
+const ownKey: FindOwnKey | undefined =
+  box && ((tenantId, provider) => openProviderKey(db, box, tenantId, provider));
+
 const app = createApp({
   db,
+  ...(box ? { keyBox: box } : {}),
+  providerModels: listProviderModels,
   ...(github ? { github } : {}),
   enqueuePublish: (job) => enqueuePublish(publishQueue, job),
   createLLM: (config, scope) =>
-    createLLM(process.env, config, { ...scope, headers: () => carrier() }),
+    createLLM(process.env, config, { ...scope, headers: () => carrier() }, ownKey),
   live: () => {
     const conn = redis.duplicate();
     return {

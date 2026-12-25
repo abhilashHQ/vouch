@@ -314,6 +314,24 @@ export const modelCatalog = pgTable('model_catalog', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** A workspace's own provider keys, encrypted with KEY_ENCRYPTION_SECRET (ADR 0021). */
+export const providerKeys = pgTable(
+  'provider_keys',
+  {
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    provider: text('provider').notNull(),
+    /** New on every save, so a replaced key starts with a fresh gateway lane. */
+    id: uuid('id').notNull().defaultRandom(),
+    sealed: text('sealed').notNull(),
+    last4: text('last4').notNull(),
+    models: jsonb('models').$type<ModelOption[]>().notNull(),
+    savedAt: timestamp('saved_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.provider] })],
+);
+
 /** Model spend per tenant per UTC day: settled and held by in-flight calls (ADR 0019). */
 export const tenantUsage = pgTable(
   'tenant_usage',
@@ -410,6 +428,7 @@ export const schema = {
   runJournal,
   settings,
   modelCatalog,
+  providerKeys,
   tenantUsage,
   llmReservations,
   llmCalls,

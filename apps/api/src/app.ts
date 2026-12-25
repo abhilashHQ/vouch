@@ -11,7 +11,10 @@ import {
   installationIds,
   linkInstallation,
   listInstallations,
-  listModels,
+  listProviderKeys,
+  modelsFor,
+  removeProviderKey,
+  saveProviderKey,
   tenantForKey,
   commitRefusal,
   createCommit,
@@ -42,6 +45,8 @@ import {
   listEventsQuery,
   listRunsQuery,
   listSessionsQuery,
+  providerKeyBody,
+  providerParam,
   repoParams,
   runIdParam,
   settingsBody,
@@ -54,6 +59,7 @@ import { draftCommitMessage } from './commit-message.ts';
 import { parseCursor, streamRun } from './stream.ts';
 import type { AppDeps } from './types.ts';
 import { GitHubError, NotInstalledError } from '@tarebox/github';
+import { LLMError } from '@tarebox/llm';
 
 const APPROVAL_MODES = new Set(['confirm', 'edits']);
 const codexRefusal = {
@@ -238,7 +244,7 @@ export function createApp(deps: AppDeps): Express {
       res.status(400).json(codexRefusal);
       return;
     }
-    const why = optionRefusal(config, await listModels(deps.db));
+    const why = optionRefusal(config, await modelsFor(deps.db, req.tenant.id));
     if (why) {
       res.status(400).json({ error: 'option_unsupported', message: why });
       return;
@@ -254,8 +260,8 @@ export function createApp(deps: AppDeps): Express {
     res.status(201).location(`/sessions/${session.id}`).json({ session, run });
   });
 
-  app.get('/models', async (_req, res) => {
-    res.json({ models: await listModels(deps.db) });
+  app.get('/models', async (req, res) => {
+    res.json({ models: await modelsFor(deps.db, req.tenant.id) });
   });
 
   app.get('/settings', async (req, res) => {
@@ -265,6 +271,67 @@ export function createApp(deps: AppDeps): Express {
   app.put('/settings', async (req, res) => {
     const body = definedOnly(settingsBody.parse(req.body));
     res.json({ settings: await saveSettings(deps.db, req.tenant.id, body) });
+  });
+
+  app.get('/provider-keys', async (req, res) => {
+    res.json({
+      keys: await listProviderKeys(deps.db, req.tenant.id),
+      canSave: Boolean(deps.keyBox && deps.providerModels),
+    });
+  });
+
+  app.put('/provider-keys/:provider', async (req, res) => {
+    const { provider } = providerParam.parse(req.params);
+    const { apiKey } = providerKeyBody.parse(req.body);
+    if (!deps.keyBox || !deps.providerModels) {
+      res.status(501).json({
+        error: 'provider_keys_not_configured',
+        message: 'set KEY_ENCRYPTION_SECRET for the api to save keys',
+      });
+      return;
+    }
+    let models;
+    try {
+      models = await deps.providerModels(provider, apiKey);
+    } catch (err) {
+      if (!(err instanceof LLMError)) throw err;
+      // The provider's own words can quote part of the key, so they go no further than here.
+      const refused = err.kind === 'auth';
+      res.status(refused ? 400 : 502).json(
+        refused
+          ? { error: 'key_refused', message: 'The provider refused this key. Nothing was saved.' }
+          : {
+              error: 'key_unchecked',
+              message: "The provider didn't answer, so the key wasn't checked or saved.",
+            },
+      );
+      return;
+    }
+    if (models.length === 0) {
+      res.status(400).json({
+        error: 'key_has_no_models',
+        message: 'This key works, but it has no chat models. Nothing was saved.',
+      });
+      return;
+    }
+    const key = await saveProviderKey(
+      deps.db,
+      deps.keyBox,
+      req.tenant.id,
+      provider,
+      apiKey,
+      models,
+    );
+    res.json({ key, models: models.length });
+  });
+
+  app.delete('/provider-keys/:provider', async (req, res) => {
+    const { provider } = providerParam.parse(req.params);
+    if (!(await removeProviderKey(deps.db, req.tenant.id, provider))) {
+      res.status(404).json({ error: 'not_found' });
+      return;
+    }
+    res.json({ removed: provider });
   });
 
   const github = (res: express.Response) => {
@@ -493,7 +560,7 @@ export function createApp(deps: AppDeps): Express {
       res.status(400).json(codexRefusal);
       return;
     }
-    const why = config && optionRefusal(config, await listModels(deps.db));
+    const why = config && optionRefusal(config, await modelsFor(deps.db, req.tenant.id));
     if (why) {
       res.status(400).json({ error: 'option_unsupported', message: why });
       return;

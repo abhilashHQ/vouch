@@ -1,10 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
+import { LLMError } from './errors.ts';
 import { createAnthropicProvider } from './providers/anthropic.ts';
 import { createGatewayProvider } from './providers/gateway.ts';
 import { byStep, createMockProvider, withLatency } from './providers/mock.ts';
 import { createOpenAICompatibleProvider } from './providers/openai-compatible.ts';
-import type { LLMConfig, LLMProvider, LLMScope, MockTurn, ProviderName } from './types.ts';
+import { createOpenAIProvider } from './providers/openai.ts';
+import type {
+  FindOwnKey,
+  KeyedProvider,
+  LLMConfig,
+  LLMProvider,
+  LLMScope,
+  MockTurn,
+  ProviderName,
+} from './types.ts';
 
 const PROVIDER_NAMES = {
   mock: 'mock',
@@ -16,20 +26,32 @@ const PROVIDER_NAMES = {
 
 export const PROVIDERS: readonly ProviderName[] = Object.values(PROVIDER_NAMES);
 
+const KEY_ENV: Record<KeyedProvider, string> = {
+  anthropic: 'ANTHROPIC_API_KEY',
+  openai: 'OPENAI_API_KEY',
+  gemini: 'GEMINI_API_KEY',
+  openrouter: 'OPENROUTER_API_KEY',
+};
+
+export const KEYED_PROVIDERS = Object.keys(KEY_ENV) as KeyedProvider[];
+
+export const keyFromEnv = (provider: KeyedProvider, env: NodeJS.ProcessEnv) =>
+  env[KEY_ENV[provider]] || undefined;
+
+export const missingKey = (provider: string) =>
+  new LLMError({
+    kind: 'auth',
+    provider,
+    message: `there is no API key for ${provider}; add one in Settings`,
+  });
+
 const OPENAI_COMPATIBLE: Record<
-  Exclude<ProviderName, 'mock' | 'anthropic'>,
-  { baseURL: string; keyEnv: string; headers?: Record<string, string> }
+  Exclude<KeyedProvider, 'anthropic'>,
+  { baseURL: string; headers?: Record<string, string> }
 > = {
-  openai: { baseURL: 'https://api.openai.com/v1', keyEnv: 'OPENAI_API_KEY' },
-  gemini: {
-    baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/',
-    keyEnv: 'GEMINI_API_KEY',
-  },
-  openrouter: {
-    baseURL: 'https://openrouter.ai/api/v1',
-    keyEnv: 'OPENROUTER_API_KEY',
-    headers: { 'X-Title': 'tarebox' },
-  },
+  openai: { baseURL: 'https://api.openai.com/v1' },
+  gemini: { baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/' },
+  openrouter: { baseURL: 'https://openrouter.ai/api/v1', headers: { 'X-Title': 'tarebox' } },
 };
 
 const DEFAULT_MODEL: Partial<Record<ProviderName, string>> = {
@@ -64,14 +86,9 @@ export function loadLLMConfig(
     throw new Error(`LLM_MODEL is required when LLM_PROVIDER=${provider}`);
   }
 
-  let apiKey: string | undefined;
-  if (provider === 'anthropic') apiKey = env.ANTHROPIC_API_KEY || undefined;
-  if (provider !== 'mock' && provider !== 'anthropic') {
-    const keyEnv = OPENAI_COMPATIBLE[provider].keyEnv;
-    apiKey = env[keyEnv] || undefined;
-    if (!apiKey && requireKey) {
-      throw new Error(`${keyEnv} is required when LLM_PROVIDER=${provider}`);
-    }
+  const apiKey = provider === 'mock' ? undefined : keyFromEnv(provider, env);
+  if (provider !== 'mock' && !apiKey && requireKey) {
+    throw new Error(`${KEY_ENV[provider]} is required when LLM_PROVIDER=${provider}`);
   }
 
   const mock =
@@ -140,6 +157,12 @@ export function createProvider(config: LLMConfig): LLMProvider {
         ...common,
         ...(config.apiKey ? { apiKey: config.apiKey } : {}),
       });
+    case 'openai':
+      // A custom address is some other server that speaks the older chat completions API.
+      if (!config.baseURL) {
+        return createOpenAIProvider({ ...common, apiKey: config.apiKey ?? '' });
+      }
+    // falls through
     default: {
       const preset = OPENAI_COMPATIBLE[config.provider];
       return createOpenAICompatibleProvider({
@@ -156,22 +179,38 @@ export function createProvider(config: LLMConfig): LLMProvider {
 /**
  * The model for one caller, from LLM_* settings with per-run overrides: through the gateway when
  * GATEWAY_URLS is set (retries and failover live there, so don't wrap it in withRetry), otherwise
- * straight to the provider with its key from the env.
+ * straight to the provider, with the workspace's own key if `ownKey` finds one, else the env's.
  */
 export function createLLM(
   env: NodeJS.ProcessEnv,
   overrides: { engine?: unknown; provider?: unknown; model?: unknown },
   scope: LLMScope,
+  ownKey?: FindOwnKey,
 ): LLMProvider {
   // A Codex chat's model belongs to the ChatGPT login; text written for it uses the default model.
   const { provider: picked, model: named } = overrides.engine === 'codex' ? {} : overrides;
+  const elsewhere = typeof picked === 'string' && picked !== env.LLM_PROVIDER;
   const merged = {
     ...env,
-    ...(typeof picked === 'string' ? { LLM_PROVIDER: picked } : {}),
+    // LLM_MODEL and LLM_BASE_URL belong to the provider LLM_PROVIDER names.
+    ...(elsewhere ? { LLM_PROVIDER: picked, LLM_MODEL: '', LLM_BASE_URL: '' } : {}),
     ...(typeof named === 'string' ? { LLM_MODEL: named } : {}),
   };
   const gateway = loadGatewayConfig(env);
-  if (!gateway) return createProvider(loadLLMConfig(merged));
-  const { provider, model } = loadLLMConfig(merged, { requireKey: false });
-  return createGatewayProvider({ ...gateway, ...scope, provider, model });
+  const config = loadLLMConfig(merged, { requireKey: !gateway && !ownKey });
+  const { provider, model } = config;
+  if (gateway) return createGatewayProvider({ ...gateway, ...scope, provider, model });
+  if (!ownKey || provider === 'mock') return createProvider(config);
+  return {
+    provider,
+    model,
+    async complete(req) {
+      const own = await ownKey(scope.tenantId, provider);
+      if (own) {
+        return createProvider({ ...config, apiKey: own.apiKey, baseURL: undefined }).complete(req);
+      }
+      if (!config.apiKey) throw missingKey(provider);
+      return createProvider(config).complete(req);
+    },
+  };
 }

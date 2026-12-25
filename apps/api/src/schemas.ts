@@ -1,3 +1,4 @@
+import type { KeyedProvider } from '@tarebox/llm';
 import { z } from 'zod';
 
 const RUN_STATUSES = [
@@ -14,14 +15,18 @@ const repoUrl = z.url({ protocol: /^(https|file)$/ });
 
 const effort = z.string().regex(/^[a-z]{1,20}$/);
 
+const limits = {
+  maxSteps: z.number().int().min(1).max(100).optional(),
+  tokenBudget: z.number().int().min(10_000).max(5_000_000).optional(),
+};
+
 const config = z.strictObject({
   engine: z.enum(['tarebox', 'codex']).optional(),
   provider: z.enum(['mock', 'anthropic', 'openai', 'gemini', 'openrouter']).optional(),
   model: z.string().min(1).max(200).optional(),
   effort: effort.optional(),
   fast: z.boolean().optional(),
-  maxSteps: z.number().int().min(1).max(100).optional(),
-  tokenBudget: z.number().int().min(10_000).max(5_000_000).optional(),
+  ...limits,
 });
 
 const repoFields = {
@@ -41,13 +46,28 @@ export const createRunBody = z.strictObject({
   testCommand: z.string().trim().min(1).max(1000),
 });
 
-export const PROVIDERS = ['gemini', 'anthropic', 'openai', 'openrouter', 'codex'] as const;
+const KEYED = [
+  'gemini',
+  'anthropic',
+  'openai',
+  'openrouter',
+] as const satisfies readonly KeyedProvider[];
+
+export const providerParam = z.object({ provider: z.enum(KEYED) });
+
+export const providerKeyBody = z.strictObject({
+  apiKey: z
+    .string()
+    .trim()
+    .regex(/^[\x21-\x7e]{16,500}$/, 'is not an API key'),
+});
 
 export const settingsBody = z.strictObject({
-  provider: z.enum(PROVIDERS).optional(),
+  provider: z.enum([...KEYED, 'codex']).optional(),
   model: z.string().trim().min(1).max(200).optional(),
   effort: effort.optional(),
   fast: z.boolean().optional(),
+  ...limits,
 });
 
 export const repoParams = z.object({

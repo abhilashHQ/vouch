@@ -15,6 +15,10 @@ const envSchema = z.object({
   GATEWAY_PRICES: z.string().min(1).optional(),
   /** Weights, budgets and the usage ledger; without it every tenant weighs 1 and has no budget. */
   DATABASE_URL: z.string().min(1).optional(),
+  /** Opens the keys people save in Settings; the same value the api seals them with. */
+  KEY_ENCRYPTION_SECRET: z.string().optional(),
+  /** Concurrent calls on each saved key, split across the replicas. */
+  OWN_KEY_CEILING: z.coerce.number().int().positive().default(8),
   LLM_TIMEOUT_MS: z.coerce.number().int().positive().optional(),
   /** How often this replica releases reservations whose calls crashed. */
   LEDGER_SWEEP_MS: z.coerce.number().int().positive().default(30_000),

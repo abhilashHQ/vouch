@@ -389,6 +389,7 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
         if (!codex) {
           return runAgent({
             llm: llm(),
+            ...(config.effort ? { effort: config.effort } : {}),
             task: run.task,
             history: buildHistory(previous),
             signal: abort.signal,
@@ -625,6 +626,7 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
     const agent = () =>
       runAgent({
         llm: llm(),
+        ...(config.effort ? { effort: config.effort } : {}),
         ctx,
         task: run.task,
         history: buildHistory(previous),

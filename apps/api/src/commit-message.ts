@@ -85,7 +85,8 @@ export async function draftCommitMessage(
     if (!llm) return fallbackMessage(changes);
     const res = await llm.complete({
       system: SYSTEM,
-      maxTokens: 300,
+      // Room for a model that reasons first: that counts as output too.
+      maxTokens: 4000,
       messages: [
         {
           role: 'user',

@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
-import { createDb } from '@tarebox/db';
+import { createDb, keyBox, openProviderKey } from '@tarebox/db';
 import { parseChains, parseLanes, parsePriceTable } from '@tarebox/gateway-core';
 import { gauge, startTelemetry } from '@tarebox/telemetry';
+import { keepLaneModelsFresh } from './catalog.ts';
 import { loadEnv } from './env.ts';
 import { Gateway } from './gateway.ts';
 import { handler } from './http.ts';
@@ -38,6 +39,7 @@ const sweeper = pgLedger
   : undefined;
 sweeper?.unref();
 
+const box = env.KEY_ENCRYPTION_SECRET ? keyBox(env.KEY_ENCRYPTION_SECRET) : undefined;
 const gateway = new Gateway({
   lanes,
   chains,
@@ -45,9 +47,17 @@ const gateway = new Gateway({
   upstreams: providerUpstreams(lanes, process.env, env.LLM_TIMEOUT_MS),
   ledger,
   tenant: cachedTenants(ledger),
+  ...(db && box
+    ? { ownKey: (tenantId, provider) => openProviderKey(db.db, box, tenantId, provider) }
+    : {}),
+  ownKeyCeiling: Math.max(1, Math.floor(env.OWN_KEY_CEILING / env.GATEWAY_REPLICAS)),
   replica: env.GATEWAY_REPLICA,
   log,
 });
+
+const stopCatalog = db
+  ? keepLaneModelsFresh({ db: db.db, lanes, prices, env: process.env, log })
+  : undefined;
 
 gauge('tarebox.gateway.lane_limit', 'AIMD concurrency limit per lane', (observe) => {
   for (const l of gateway.lanes) observe(l.aimd.limit, { lane: l.config.name });
@@ -83,6 +93,7 @@ async function shutdown(signal: string) {
   await gateway.idle();
   gateway.close();
   clearInterval(sweeper);
+  stopCatalog?.();
   await telemetry.shutdown().catch(() => {});
   await db?.pool.end();
   process.exit(0);

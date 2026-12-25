@@ -7,17 +7,20 @@ import {
   completeRun,
   getRunForTenant,
   getSession,
+  keyBox,
+  openProviderKey,
   publishModels,
   recordPullRequest,
   withdrawModels,
 } from '@tarebox/db';
 import { claimRun, reset, testDb, type TestDb } from '@tarebox/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createMockProvider } from '@tarebox/llm';
+import { createMockProvider, LLMError } from '@tarebox/llm';
 import type { PublishJobData } from '@tarebox/queue';
 import { createApp } from '../src/app.ts';
 import { fakeLive } from './fake-live.ts';
 
+const box = keyBox('ab'.repeat(32));
 let db: TestDb;
 let server: Server;
 let base: string;
@@ -30,6 +33,17 @@ beforeAll(async () => {
   authorization = `Bearer ${await createApiKey(db, DEFAULT_TENANT_ID)}`;
   const app = createApp({
     db,
+    keyBox: box,
+    providerModels: (provider, apiKey) =>
+      apiKey.startsWith('good')
+        ? Promise.resolve([{ id: 'm', label: 'M', efforts: ['low'] }])
+        : Promise.reject(
+            new LLMError({
+              kind: apiKey.startsWith('down') ? 'network' : 'auth',
+              provider,
+              message: `rejected ${apiKey}`,
+            }),
+          ),
     enqueuePublish: (job) => {
       published.push(job);
       return Promise.resolve();
@@ -318,6 +332,38 @@ describe('sessions', () => {
     });
     expect(again.status).toBe(400);
     await withdrawModels(db, 'codex');
+  });
+
+  it('saves a provider key once the provider accepts it, and never gives it back', async () => {
+    const put = (apiKey: string, provider = 'openai') =>
+      api(`/provider-keys/${provider}`, { method: 'PUT', body: JSON.stringify({ apiKey }) });
+    const refused = await put('bad-0123456789abcdef');
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body)).not.toContain('0123456789');
+    expect((await put('down-0123456789abcdef')).status).toBe(502);
+    expect((await put('good key with spaces')).status).toBe(400);
+    expect((await put('good-0123456789abcdef', 'codex')).status).toBe(400);
+    expect((await api('/provider-keys')).body).toEqual({ keys: [], canSave: true });
+
+    const saved = await put('good-0123456789abcdef');
+    expect(saved.status).toBe(200);
+    const listed = await api('/provider-keys');
+    expect(listed.body.keys).toMatchObject([{ provider: 'openai', last4: 'cdef' }]);
+    expect(JSON.stringify([saved.body, listed.body])).not.toContain('0123456789');
+    expect(await openProviderKey(db, box, DEFAULT_TENANT_ID, 'openai')).toMatchObject({
+      apiKey: 'good-0123456789abcdef',
+    });
+    expect((await api('/models')).body.models).toMatchObject({ openai: [{ id: 'm' }] });
+    const asked = await post('/sessions', {
+      ...start,
+      config: { provider: 'openai', model: 'm', effort: 'max' },
+    });
+    expect(asked.body.message).toBe('M has no max reasoning level');
+
+    const remove = () => api('/provider-keys/openai', { method: 'DELETE' });
+    expect((await remove()).status).toBe(200);
+    expect((await remove()).status).toBe(404);
+    expect((await api('/models')).body.models).toEqual({});
   });
 
   it('validates input and reports unknown sessions', async () => {
