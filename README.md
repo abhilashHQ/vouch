@@ -229,9 +229,9 @@ A few more knobs:
 
 - Locally the sandbox runs on Docker's default `runc`. Set `SANDBOX_RUNTIME=runsc` if gVisor is
   installed.
-- Publishing needs a GitHub App on the repo (`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_PATH`, see
-  [`packages/github`](packages/github/README.md)), bound to a tenant. Everything else works
-  without it.
+- Private repos and publishing need a GitHub App (`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY_PATH`,
+  `GITHUB_APP_CLIENT_SECRET`, see [`packages/github`](packages/github/README.md)). Then hit
+  **Connect GitHub** in Settings. Everything else works without it.
 - Tenants, keys and installation bindings, with `DATABASE_URL` exported:
   `corepack pnpm --filter @tarebox/api exec node scripts/tenant.ts list` (also `create`, `key`,
   `bind`; see [`docs/deploy.md`](docs/deploy.md)).

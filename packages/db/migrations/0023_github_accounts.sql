@@ -1,0 +1,1 @@
+ALTER TABLE "tenant_installations" ADD COLUMN "account_login" text;

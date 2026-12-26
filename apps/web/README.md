@@ -17,13 +17,14 @@ DEFAULT_TENANT_API_KEY=... pnpm --filter @tarebox/api demo   # the same key as i
 
 ## Screens
 
-| Route            | What it shows                                                                              |
-| ---------------- | ------------------------------------------------------------------------------------------ |
-| `/`              | Redirects to `/chat`, or to `/login` without a session. The landing page is `apps/site`    |
-| `/chat`          | New chat: the first message, a repository and branch, and the mode                         |
-| `/sessions/[id]` | The conversation, with the chat's changes, checks and commit bar beside it                 |
-| `/runs/[id]`     | One turn in detail (status, tokens, time per phase, activity, diff), linked from each turn |
-| `/settings`      | The provider and model for new chats, and the repositories the GitHub App can see          |
+| Route                               | What it shows                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------ |
+| `/`                                 | Redirects to `/chat`, or to `/login` without a session. The landing page is `apps/site`    |
+| `/chat`                             | New chat: the first message, a repository and branch, and the mode                         |
+| `/sessions/[id]`                    | The conversation, with the chat's changes, checks and commit bar beside it                 |
+| `/runs/[id]`                        | One turn in detail (status, tokens, time per phase, activity, diff), linked from each turn |
+| `/settings`                         | The provider and model for new chats, and the connected GitHub accounts                    |
+| `/github/callback`, `/github/setup` | Where GitHub sends people back after approving or installing the App                       |
 
 The sidebar lists the latest 200 chats: the ones that need you first (waiting, failed,
 blocked by checks, or a push that didn't go through), then the rest by repository. Search filters them

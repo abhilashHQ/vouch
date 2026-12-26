@@ -197,7 +197,7 @@ describe('publishSession', () => {
       identity: () => Promise.resolve({ name: 'bot', email: 'bot@x' }),
     };
     await expect(publishSession({ db, github }, session.id)).rejects.toThrow(
-      /installation is bound/,
+      /GitHub isn't connected/,
     );
   });
 

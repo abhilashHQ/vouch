@@ -206,3 +206,108 @@ describe('githubApp', () => {
     });
   });
 });
+
+describe('connecting an account', () => {
+  const approval = {
+    code: 'c0de',
+    redirectUri: 'https://tarebox.test/github/callback',
+    codeVerifier: 'v'.repeat(43),
+  };
+  const install = (id: number, accountId: number, login: string, type = 'User') => ({
+    id,
+    html_url: `https://github.com/settings/installations/${id}`,
+    suspended_at: null,
+    account: { id: accountId, login, type },
+  });
+  const connect = (routes: Parameters<typeof fakeGitHub>[0]) => {
+    const gh = fakeGitHub({
+      'GET /app': () => [200, { client_id: 'Iv1.abc' }],
+      'POST https://github.com/login/oauth/access_token': () => [200, { access_token: 'ghu_me' }],
+      'GET /user': () => [200, { id: 7 }],
+      'DELETE /applications/Iv1.abc/token': () => [200, {}],
+      ...routes,
+    });
+    const app = githubApp({ appId: '1', privateKey: pem, clientSecret: 'shh', fetch: gh.fetch });
+    return { ...gh, app };
+  };
+
+  it('sends the person to GitHub with the state and a PKCE challenge', async () => {
+    const { app } = connect({});
+    const url = new URL(
+      await app.authorizeUrl({ state: 's', redirectUri: approval.redirectUri, codeChallenge: 'h' }),
+    );
+    expect(url.origin + url.pathname).toBe('https://github.com/login/oauth/authorize');
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      client_id: 'Iv1.abc',
+      redirect_uri: approval.redirectUri,
+      state: 's',
+      code_challenge: 'h',
+      code_challenge_method: 'S256',
+    });
+  });
+
+  it("returns only the person's own installations, then revokes their token", async () => {
+    const { app, calls } = connect({
+      'GET /user/installations?per_page=100&page=1': () => [
+        200,
+        {
+          installations: [
+            install(70, 7, 'me'),
+            install(80, 8, 'acme', 'Organization'),
+            install(90, 9, 'friend'),
+          ],
+        },
+      ],
+    });
+    expect(await app.approvedAccounts(approval)).toEqual({
+      accounts: [{ id: 70, login: 'me' }],
+      organizations: ['acme'],
+    });
+    expect(calls.find((c) => c.url.endsWith('/access_token'))!.body).toEqual({
+      client_id: 'Iv1.abc',
+      client_secret: 'shh',
+      code: 'c0de',
+      redirect_uri: approval.redirectUri,
+      code_verifier: approval.codeVerifier,
+    });
+    expect(calls.at(-1)).toMatchObject({
+      method: 'DELETE',
+      auth: `Basic ${Buffer.from('Iv1.abc:shh').toString('base64')}`,
+      body: { access_token: 'ghu_me' },
+    });
+  });
+
+  it('revokes the token even when reading the account fails', async () => {
+    const { app, calls } = connect({ 'GET /user': () => [500, { message: 'down' }] });
+    await expect(app.approvedAccounts(approval)).rejects.toMatchObject({ status: 500 });
+    expect(calls.at(-1)!.method).toBe('DELETE');
+  });
+
+  it('reports a refused code, which GitHub sends with a 200', async () => {
+    const { app } = connect({
+      'POST https://github.com/login/oauth/access_token': () => [
+        200,
+        { error: 'bad_verification_code', error_description: 'The code is expired.' },
+      ],
+    });
+    await expect(app.approvedAccounts(approval)).rejects.toMatchObject({
+      status: 400,
+      message: 'GitHub refused the approval: The code is expired.',
+    });
+  });
+
+  it('tells active, suspended and removed installations apart', async () => {
+    const { app } = connect({
+      'GET /app/installations/70': () => [200, install(70, 7, 'me')],
+      'GET /app/installations/71': () => [
+        200,
+        { ...install(71, 7, 'me'), suspended_at: '2026-12-01T00:00:00Z' },
+      ],
+    });
+    expect((await app.accounts([70, 71, 72])).map((a) => [a.login, a.status])).toEqual([
+      ['me', 'active'],
+      ['me', 'suspended'],
+      [null, 'removed'],
+    ]);
+  });
+});

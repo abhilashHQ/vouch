@@ -37,7 +37,9 @@ export async function publishSession(
 
     const allowed = ref ? await installationIds(deps.db, session.tenantId) : [];
     if (ref && !allowed.length)
-      throw new PublishError('No GitHub installation is bound to this tenant.');
+      throw new PublishError(
+        "GitHub isn't connected; connect the account that owns this repository in Settings",
+      );
     const unpushed = session.commits.filter((c) => !c.sha);
     if (unpushed.length === 0) return null;
     const diffOf = (turn: number) => session.turns.find((t) => t.turn === turn)?.diff ?? '';

@@ -2,6 +2,8 @@ export {
   GitHubError,
   githubApp,
   NotInstalledError,
+  type Account,
+  type ApprovedAccounts,
   type GitHubApp,
   type GitHubAppConfig,
   type Identity,

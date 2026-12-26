@@ -24,6 +24,8 @@ let tenantId: string;
 let runId: string;
 let sessionId: string;
 let approvalId: string;
+const dead = new Set<number>();
+let approved: { id: number; login: string }[] = [];
 
 function request(
   path: string,
@@ -50,22 +52,35 @@ beforeAll(async () => {
     ready: () => Promise.resolve({ db: true }),
     live: () => fakeLive().reader(),
     github: {
+      canConnect: true,
       installUrl: () => Promise.resolve('https://github.com/apps/test'),
+      accounts: (ids) =>
+        Promise.resolve(
+          ids.map((id) =>
+            dead.has(id)
+              ? { id, login: null, status: 'removed' as const, manageUrl: null }
+              : { id, login: 'org', status: 'active' as const, manageUrl: null },
+          ),
+        ),
+      authorizeUrl: ({ state }) => Promise.resolve('https://github.com/login?state=' + state),
+      approvedAccounts: () => Promise.resolve({ accounts: approved, organizations: ['acme-org'] }),
       listRepos: (allowed) =>
         Promise.resolve(
-          allowed.includes(77)
-            ? [
-                {
-                  owner: 'org',
-                  name: 'repo',
-                  fullName: 'org/repo',
-                  url: 'https://github.com/org/repo',
-                  private: true,
-                  defaultBranch: 'main',
-                  pushedAt: null,
-                },
-              ]
-            : [],
+          allowed.some((id) => dead.has(id))
+            ? Promise.reject(new Error('asked for a dead installation'))
+            : allowed.includes(77)
+              ? [
+                  {
+                    owner: 'org',
+                    name: 'repo',
+                    fullName: 'org/repo',
+                    url: 'https://github.com/org/repo',
+                    private: true,
+                    defaultBranch: 'main',
+                    pushedAt: null,
+                  },
+                ]
+              : [],
         ),
       listBranches: (_, allowed) =>
         allowed.includes(77)
@@ -163,6 +178,49 @@ it('isolates settings and installation access', async () => {
   const branches = '/github/repos/org/repo/branches';
   expect((await request(branches, other)).status).toBe(404);
   expect((await request(branches, owner)).status).toBe(200);
+});
+
+it('links only approved accounts, never one another tenant holds, and unlinks its own', async () => {
+  const proof = 'v'.repeat(43);
+  const redirectUri = 'https://tarebox.test/github/callback';
+  const approve = (key: string) =>
+    request('/github/accounts', key, { code: 'c', redirectUri, codeVerifier: proof });
+  const accounts = async (key: string) =>
+    ((await (await request('/github/repos', key)).json()) as { accounts: unknown[] }).accounts;
+
+  const query = new URLSearchParams({ state: proof, redirectUri, codeChallenge: proof });
+  expect(await (await request(`/github/authorize?${query.toString()}`, other)).json()).toEqual({
+    url: 'https://github.com/login?state=' + proof,
+  });
+  expect((await request('/github/authorize?state=short', other)).status).toBe(400);
+
+  approved = [{ id: 77, login: 'org' }];
+  expect(await (await approve(other)).json()).toMatchObject({ connected: [], taken: ['org'] });
+  expect(await accounts(other)).toEqual([]);
+
+  approved = [{ id: 88, login: 'me' }];
+  expect(await (await approve(other)).json()).toMatchObject({
+    connected: ['me'],
+    taken: [],
+    organizations: ['acme-org'],
+  });
+  expect((await approve(other)).status).toBe(200);
+
+  dead.add(88);
+  const listed = await request('/github/repos', other);
+  expect(listed.status).toBe(200);
+  expect(await listed.json()).toMatchObject({
+    accounts: [{ id: 88, login: 'me', status: 'removed' }],
+    repos: [],
+  });
+
+  approved = [{ id: 99, login: 'me' }];
+  await approve(other);
+  expect(await accounts(other)).toMatchObject([{ id: 99, status: 'active' }]);
+
+  expect((await request('/github/accounts/99', owner, undefined, 'DELETE')).status).toBe(404);
+  expect((await request('/github/accounts/99', other, undefined, 'DELETE')).status).toBe(200);
+  expect(await accounts(other)).toEqual([]);
 });
 
 it('limits all three admissions and gives a positive retry delay', async () => {

@@ -88,6 +88,8 @@ export const tenantInstallations = pgTable('tenant_installations', {
     .notNull()
     .references(() => tenants.id),
   installationId: bigint('installation_id', { mode: 'number' }).primaryKey(),
+  /** Kept so a link whose installation is gone from GitHub can still be named. */
+  accountLogin: text('account_login'),
 });
 
 export const runStatus = pgEnum('run_status', [

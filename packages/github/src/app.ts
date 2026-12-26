@@ -4,7 +4,10 @@ import type { RepoRef } from './repo.ts';
 export type GitHubAppConfig = {
   appId: string;
   privateKey: string;
+  /** Needed only to connect accounts from the web app. */
+  clientSecret?: string;
   apiUrl?: string;
+  webUrl?: string;
   fetch?: typeof fetch;
   now?: () => number;
 };
@@ -23,6 +26,28 @@ export type InstalledRepo = {
   private: boolean;
   defaultBranch: string;
   pushedAt: string | null;
+};
+
+export type Account = {
+  id: number;
+  login: string | null;
+  status: 'active' | 'suspended' | 'removed';
+  manageUrl: string | null;
+};
+
+export type Approval = { code: string; redirectUri: string; codeVerifier: string };
+
+export type ApprovedAccounts = {
+  accounts: { id: number; login: string }[];
+  /** Organizations the person can reach through the App. Membership doesn't prove they run them. */
+  organizations: string[];
+};
+
+type InstallationPayload = {
+  id: number;
+  html_url: string;
+  suspended_at: string | null;
+  account: { id: number; login: string; type: string };
 };
 
 type RepoPayload = {
@@ -57,10 +82,12 @@ const PERMISSIONS = { contents: 'write', pull_requests: 'write' };
 
 export function githubApp(config: GitHubAppConfig) {
   const api = config.apiUrl ?? 'https://api.github.com';
+  const web = config.webUrl ?? 'https://github.com';
   const http = config.fetch ?? fetch;
   const now = config.now ?? Date.now;
   const tokens = new Map<string, InstallationToken>();
   let bot: Promise<Identity> | undefined;
+  let clientId: string | undefined;
 
   async function call<T>(
     method: string,
@@ -83,7 +110,7 @@ export function githubApp(config: GitHubAppConfig) {
       const message = (JSON.parse(text || '{}') as { message?: string }).message ?? res.statusText;
       throw new GitHubError(`${method} ${path} failed (${res.status}): ${message}`, res.status);
     }
-    return JSON.parse(text) as T;
+    return (text ? JSON.parse(text) : undefined) as T;
   }
 
   const asApp = () => `Bearer ${appJwt(config.appId, config.privateKey, now())}`;
@@ -111,7 +138,7 @@ export function githubApp(config: GitHubAppConfig) {
     const id = await installationId(ref);
     if (!allowed.includes(id)) {
       throw new NotInstalledError(
-        'This repository has no GitHub installation bound to this tenant.',
+        `GitHub isn't connected for ${ref.owner}/${ref.repo}; connect the account that owns it in Settings`,
         404,
       );
     }
@@ -158,9 +185,122 @@ export function githubApp(config: GitHubAppConfig) {
     }
   }
 
+  const secret = () => {
+    if (!config.clientSecret) throw new Error('the GitHub App client secret is not set');
+    return config.clientSecret;
+  };
+
+  async function client(): Promise<string> {
+    clientId ??= (await call<{ client_id: string }>('GET', '/app', asApp())).client_id;
+    return clientId;
+  }
+
+  async function userToken({ code, redirectUri, codeVerifier }: Approval): Promise<string> {
+    const res = await http(`${web}/login/oauth/access_token`, {
+      method: 'POST',
+      headers: { accept: 'application/json', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        client_id: await client(),
+        client_secret: secret(),
+        code,
+        redirect_uri: redirectUri,
+        code_verifier: codeVerifier,
+      }),
+    });
+    // GitHub answers a refused code with a 200 and an error in the body.
+    const body = (await res.json().catch(() => ({}))) as {
+      access_token?: string;
+      error_description?: string;
+    };
+    if (!body.access_token) {
+      throw new GitHubError(
+        `GitHub refused the approval: ${body.error_description ?? res.statusText}`,
+        res.ok ? 400 : res.status,
+      );
+    }
+    return body.access_token;
+  }
+
+  async function revoke(token: string): Promise<void> {
+    const id = await client();
+    const basic = Buffer.from(`${id}:${secret()}`).toString('base64');
+    await call('DELETE', `/applications/${id}/token`, `Basic ${basic}`, { access_token: token });
+  }
+
   return {
     installationId,
     token,
+    canConnect: Boolean(config.clientSecret),
+
+    async authorizeUrl(request: {
+      state: string;
+      redirectUri: string;
+      codeChallenge: string;
+      pickAccount?: boolean;
+    }): Promise<string> {
+      const url = new URL('/login/oauth/authorize', web);
+      url.search = new URLSearchParams({
+        client_id: await client(),
+        redirect_uri: request.redirectUri,
+        state: request.state,
+        code_challenge: request.codeChallenge,
+        code_challenge_method: 'S256',
+        ...(request.pickAccount ? { prompt: 'select_account' } : {}),
+      }).toString();
+      return url.href;
+    },
+
+    /**
+     * The installations on the approving person's own account. The user token proves who they are,
+     * and is revoked before this returns.
+     */
+    async approvedAccounts(approval: Approval): Promise<ApprovedAccounts> {
+      const user = await userToken(approval);
+      const auth = `Bearer ${user}`;
+      try {
+        const [me, installations] = await Promise.all([
+          call<{ id: number }>('GET', '/user', auth),
+          pages(
+            (page) => `/user/installations?per_page=${PAGE}&page=${page}`,
+            () => Promise.resolve(auth),
+            (body) => (body as { installations: InstallationPayload[] }).installations,
+          ),
+        ]);
+        const own = installations.filter((i) => i.account.id === me.id);
+        return {
+          accounts: own.map((i) => ({ id: i.id, login: i.account.login })),
+          organizations: installations
+            .filter((i) => i.account.type === 'Organization')
+            .map((i) => i.account.login),
+        };
+      } finally {
+        // It is held nowhere else and expires on its own, so a failed revoke must not undo the link.
+        await revoke(user).catch(() => {});
+      }
+    },
+
+    async accounts(ids: readonly number[]): Promise<Account[]> {
+      return Promise.all(
+        ids.map(async (id): Promise<Account> => {
+          try {
+            const found = await call<InstallationPayload>(
+              'GET',
+              `/app/installations/${id}`,
+              asApp(),
+            );
+            return {
+              id,
+              login: found.account.login,
+              status: found.suspended_at ? 'suspended' : 'active',
+              manageUrl: found.html_url,
+            };
+          } catch (err) {
+            if (!(err instanceof GitHubError) || err.status !== 404) throw err;
+            return { id, login: null, status: 'removed', manageUrl: null };
+          }
+        }),
+      );
+    },
 
     async defaultBranch(ref: RepoRef, allowed: readonly number[]): Promise<string> {
       const repo = await call<{ default_branch: string }>(

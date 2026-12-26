@@ -16,10 +16,13 @@ const token = await app.token(parseRepo('https://github.com/acme/demo')!);
 
 | Export                                                                                                                | What it does                                                                                                                                                                              |
 | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `githubApp({ appId, privateKey, apiUrl?, fetch?, now? })`                                                             | The app client. `fetch` and `now` are there for tests.                                                                                                                                    |
+| `githubApp({ appId, privateKey, clientSecret?, apiUrl?, webUrl?, fetch?, now? })`                                     | The app client. `fetch` and `now` are there for tests.                                                                                                                                    |
 | `app.installationId({ owner, repo })`                                                                                 | The app's installation covering that repo; throws `NotInstalledError` if there is none.                                                                                                   |
 | `app.token({ owner, repo })`                                                                                          | An installation token for that one repository, with `contents: write` and `pull_requests: write` only. Cached until 5 minutes before it expires (GitHub issues them for 1 hour).          |
 | `app.defaultBranch(ref)`, `app.findPullRequest(ref, branch)`, `app.openPullRequest(ref, { head, base, title, body })` | Repository calls, made with the repo-scoped installation token. `findPullRequest` returns the open pull request for a branch, if any.                                                     |
+| `app.authorizeUrl({ state, redirectUri, codeChallenge, pickAccount? })`                                               | Where to send someone to approve connecting their account. Needs `clientSecret`, like the next one; `app.canConnect` says whether it is set.                                              |
+| `app.approvedAccounts({ code, redirectUri, codeVerifier })`                                                           | Trades the approval for a user token, returns the installations on that person's own account, and revokes the token.                                                                      |
+| `app.accounts(ids)`                                                                                                   | Each installation's account and whether it is active, suspended or removed.                                                                                                               |
 | `app.identity()`                                                                                                      | The app's bot as a commit author: `slug[bot]` and the `<id>+slug[bot]@users.noreply.github.com` email GitHub links to the bot. Looked up once (the users endpoint is public, so no auth). |
 | `appJwt(appId, privateKey, now?)`                                                                                     | The app's own JWT: RS256, issued 60 s in the past (clock skew), valid 9 minutes (GitHub's limit is 10).                                                                                   |
 | `parseRepo(url)`                                                                                                      | `{ owner, repo }` from `https://github.com/owner/repo(.git)`, or `null` for anything else.                                                                                                |
@@ -41,7 +44,13 @@ the app is installed on more.
    (Metadata: Read-only is added automatically). Nothing else.
 5. Where can it be installed: **Only on this account**.
 6. Create it, note the **App ID**, then **Generate a private key** (a `.pem` downloads).
-7. **Install App** → only select repositories → pick the repos Tarebox should open PRs on.
+7. For **Connect GitHub** in Settings, with your web app's address in place of `http://localhost:3000`:
+   - **Callback URL:** `http://localhost:3000/github/callback`. Add one per address you use, and leave
+     wildcard matching off.
+   - **Setup URL:** `http://localhost:3000/github/setup`. There is only one, so use the address people
+     install from.
+   - Leave **Request user authorization (OAuth) during installation** unticked.
+   - **Generate a new client secret** for `GITHUB_APP_CLIENT_SECRET`. The client ID is read from GitHub.
 8. Put the key outside the repo and point Tarebox at it:
 
 ```bash
@@ -51,7 +60,10 @@ mkdir -p ~/.config/tarebox && mv ~/Downloads/*.private-key.pem ~/.config/tarebox
 ```
 GITHUB_APP_ID=123456
 GITHUB_APP_PRIVATE_KEY_PATH=/home/you/.config/tarebox/github-app.pem
+GITHUB_APP_CLIENT_SECRET=...
 ```
+
+9. In Tarebox, open Settings and hit **Connect GitHub**. It sends you to install the app if you haven't.
 
 ## Testing
 

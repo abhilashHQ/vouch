@@ -28,6 +28,7 @@ const github =
     ? githubApp({
         appId: env.GITHUB_APP_ID,
         privateKey: readFileSync(env.GITHUB_APP_PRIVATE_KEY_PATH, 'utf8'),
+        ...(env.GITHUB_APP_CLIENT_SECRET ? { clientSecret: env.GITHUB_APP_CLIENT_SECRET } : {}),
       })
     : undefined;
 

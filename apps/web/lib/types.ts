@@ -146,6 +146,13 @@ export type ProviderId = (typeof PROVIDERS)[number]['id'];
 
 export type Settings = { provider?: ProviderId; model?: string };
 
+export type GitHubAccount = {
+  id: number;
+  login: string | null;
+  status: 'active' | 'suspended' | 'removed';
+  manageUrl: string | null;
+};
+
 export type InstalledRepo = {
   owner: string;
   name: string;

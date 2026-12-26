@@ -160,6 +160,7 @@ nano .env
 | `LLM_PROVIDER`, `LLM_MODEL`, a key        | the default model and its API key                        |
 | `GITHUB_APP_ID`                           | the GitHub App's id (empty disables publishing)          |
 | `GITHUB_APP_PRIVATE_KEY_FILE`             | `./github-app.pem`                                       |
+| `GITHUB_APP_CLIENT_SECRET`                | turns on Connect GitHub in Settings                      |
 
 The worker wakes on a Postgres `LISTEN`, which needs a direct session. Neon's pooler is PgBouncer
 in transaction mode and drops the subscription, so the worker refuses to start when `DATABASE_URL`
@@ -169,8 +170,11 @@ For an upgrade, stop the API and workers before applying migrations 0016 and 001
 The API registers the hash of the web key for the default tenant on startup.
 Keep the raw key in the server environment. Revoked keys stay revoked after a restart.
 
-After migration, bind each GitHub App installation to its tenant before using private
-repositories or publishing. Run the admin commands from the repository root with
+Private repositories and publishing need a connected GitHub account. Add
+`https://<domain>/github/callback` as a callback URL and `https://<domain>/github/setup` as the setup
+URL in the App's settings, then use **Connect GitHub** in Tarebox's settings. Organizations can't be
+connected there yet ([ADR 0020](decisions/0020-connecting-github-accounts.md)), so bind those by
+hand with the installation's id. Run the admin commands from the repository root with
 `DATABASE_URL` set. Save the key immediately since the CLI prints it once.
 
 ```bash
@@ -262,7 +266,8 @@ costs only its volume and Elastic IP, and keeps the IP, so DNS stays valid.
   runs, `df -h`. Lower `WORKER_CONCURRENCY` and `SESSION_SANDBOXES_MAX` to 1 if memory is tight.
 - **Worker can't reach Docker** (`EACCES /var/run/docker.sock`): `DOCKER_GID` doesn't match
   `getent group docker`.
-- **Publishing fails:** the GitHub App isn't installed on that repository, or the key file isn't
+- **Publishing fails:** the account that owns the repository isn't connected in Settings, the GitHub
+  App can't see that repository, or the key file isn't
   readable by uid 1000 (`ls -ln github-app.pem` should show 1000; `sudo chown 1000:1000` if not).
 - **The instance type isn't offered:** some accounts and regions restrict instance types; any x86
   type with 2 vCPU and 8 GiB (`t3.large`, `m7i.large`) runs the same stack.
