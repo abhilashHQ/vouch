@@ -14,6 +14,8 @@ export type KeptSandbox = {
   baseId: string | null;
   diffHash: string;
   depsPrint: string;
+  /** Made with a network to join; one made without can't get it later, and Codex needs it. */
+  online: boolean;
   onKilled: KillHandler;
   createdAt: number;
 };

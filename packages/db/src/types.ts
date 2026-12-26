@@ -68,7 +68,31 @@ export type RunMode = 'plan' | 'confirm' | 'edits' | 'auto';
 
 export type ApprovalStatus = 'pending' | 'allowed' | 'denied' | 'expired';
 
-export type Settings = { provider?: string; model?: string };
+/** What the last message was sent with; a new chat opens with it. */
+export type Settings = {
+  provider?: string;
+  model?: string;
+  effort?: string;
+  fast?: boolean;
+  maxSteps?: number;
+  tokenBudget?: number;
+};
+
+/** A model someone can pick, and what it lets them set. */
+export type ModelOption = {
+  id: string;
+  label: string;
+  /** Reasoning levels, lightest first; absent when the model has none to pick. */
+  efforts?: string[];
+  defaultEffort?: string;
+  /** Has a faster, costlier tier. */
+  fast?: boolean;
+};
+
+export type ModelCatalog = Record<string, ModelOption[]>;
+
+/** A saved provider key, without the key. */
+export type ProviderKey = { provider: string; last4: string; savedAt: Date };
 
 export type JournalRow = typeof runJournal.$inferSelect;
 

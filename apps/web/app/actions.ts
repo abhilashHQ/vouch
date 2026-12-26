@@ -2,6 +2,7 @@
 
 import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import {
   cancelRun,
   createCommit,
@@ -11,6 +12,8 @@ import {
   draftCommit,
   listBranches,
   publishSession,
+  removeProviderKey,
+  saveProviderKey,
   saveSettings,
   sendMessage,
   type ApiError,
@@ -18,7 +21,8 @@ import {
 import { APP_NAME } from '@/lib/brand';
 import { settingsUrl, startApproval } from '@/lib/github-flow';
 import { requireSession } from '@/lib/session';
-import { PROVIDERS, type FormState, type RunMode, type Settings } from '@/lib/types';
+import { pickFrom } from '@/lib/models';
+import type { Config, FormState, KeyedProviderId, RunMode } from '@/lib/types';
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? '').trim();
 
@@ -27,6 +31,23 @@ const modeOf = (form: FormData): RunMode | undefined => {
   const mode = form.get('mode');
   return MODES.find((m) => m === mode);
 };
+
+/** The composer's pick. The API checks what's in it. */
+function configOf(form: FormData): Config | undefined {
+  const raw = text(form, 'config');
+  if (!raw) return undefined;
+  try {
+    return JSON.parse(raw) as Config;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The next new chat opens with this pick. */
+function remember(config: Config | undefined) {
+  const pick = config && pickFrom(config);
+  if (pick) after(() => saveSettings(pick));
+}
 
 const describe = (status: number, body: ApiError) =>
   body.issues?.map((i) => `${i.path || 'request'}: ${i.message}`).join(' · ') ??
@@ -42,33 +63,18 @@ export async function createSessionAction(_prev: FormState, form: FormData): Pro
     message: text(form, 'message'),
   };
   const mode = modeOf(form);
+  const config = configOf(form);
   const res = await createSession({
     message: fields.message,
+    ...(config ? { config } : {}),
     ...(fields.repoUrl && mode ? { mode } : {}),
     ...(fields.repoUrl ? { repoUrl: fields.repoUrl } : {}),
     ...(fields.repoUrl && fields.baseRef ? { baseRef: fields.baseRef } : {}),
   });
   if (!res.ok) return { error: describe(res.status, res.body), fields };
+  remember(config);
   refresh();
   redirect(`/sessions/${res.data.session.id}`);
-}
-
-export async function saveSettingsAction(_prev: FormState, form: FormData): Promise<FormState> {
-  await requireSession();
-  const provider = text(form, 'provider');
-  const model = text(form, 'model');
-  const settings: Settings = {
-    ...(PROVIDERS.some((p) => p.id === provider)
-      ? { provider: provider as Settings['provider'] }
-      : {}),
-    ...(model ? { model } : {}),
-  };
-  const res = await saveSettings(settings);
-  if (!res.ok) return { error: describe(res.status, res.body), fields: { provider, model } };
-  return {
-    sent: Date.now(),
-    fields: { provider: res.data.settings.provider ?? '', model: res.data.settings.model ?? '' },
-  };
 }
 
 export async function decideApprovalAction(
@@ -92,6 +98,34 @@ export async function disconnectGitHubAction(id: number): Promise<void> {
   redirect(settingsUrl(res.ok || res.status === 404 ? 'disconnected' : 'failed'));
 }
 
+export async function saveProviderKeyAction(
+  provider: KeyedProviderId,
+  _prev: FormState,
+  form: FormData,
+): Promise<FormState> {
+  await requireSession();
+  const apiKey = text(form, 'apiKey');
+  if (!apiKey) return { error: 'Paste a key first.' };
+  const res = await saveProviderKey(provider, apiKey);
+  if (!res.ok) {
+    const malformed = res.body.issues?.some((i) => i.path === 'apiKey');
+    return {
+      error: malformed ? "That doesn't look like an API key." : describe(res.status, res.body),
+    };
+  }
+  refresh();
+  return { sent: Date.now() };
+}
+
+export async function removeProviderKeyAction(provider: KeyedProviderId): Promise<FormState> {
+  await requireSession();
+  const res = await removeProviderKey(provider);
+  // Already gone, say from another tab, is the state they asked for.
+  if (!res.ok && res.status !== 404) return { error: describe(res.status, res.body) };
+  refresh();
+  return { sent: Date.now() };
+}
+
 export async function branchesAction(
   owner: string,
   repo: string,
@@ -109,7 +143,8 @@ export async function sendMessageAction(
   await requireSession();
   const message = text(form, 'message');
   if (!message) return {};
-  const res = await sendMessage(sessionId, message, modeOf(form));
+  const config = configOf(form);
+  const res = await sendMessage(sessionId, message, modeOf(form), config);
   if (!res.ok) {
     const error =
       res.status === 409
@@ -117,6 +152,7 @@ export async function sendMessageAction(
         : describe(res.status, res.body);
     return { error, fields: { message } };
   }
+  remember(config);
   refresh();
   return { sent: Date.now() };
 }

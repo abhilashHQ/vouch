@@ -363,6 +363,109 @@ describe('gateway dispatch', () => {
   });
 });
 
+describe("a workspace's own key", () => {
+  const own = { id: 'key-1', apiKey: 'sk-own' };
+  function withKeys(
+    complete: (apiKey: string | undefined, req: CompletionRequest) => Promise<CompletionResponse>,
+    keys: Record<string, typeof own | undefined> = { t1: own },
+  ) {
+    const mem = memoryLedger({ t1: { budgetMicroUsd: 0 } });
+    const clock = { now: 0 };
+    const gateway = new Gateway({
+      lanes: parseLanes(LANES, 1),
+      chains: { 'openai/m': ['gemini/g'] },
+      prices,
+      upstreams: (lane, model, apiKey) => ({
+        provider: lane.provider,
+        model,
+        complete: (req) => complete(apiKey, req),
+      }),
+      ledger: mem.ledger,
+      tenant: cachedTenants(mem.ledger),
+      ownKey: (tenantId, provider) =>
+        Promise.resolve(
+          provider === 'openai' || provider === 'anthropic' ? (keys[tenantId] ?? null) : null,
+        ),
+      ownKeyCeiling: 1,
+      replica: 'r1',
+      backoffMs: () => 0,
+      clock: () => clock.now,
+    });
+    return { gateway, clock, keys, ...mem };
+  }
+
+  it('runs on that key, for any model, outside the budget and at no cost', async () => {
+    const used: (string | undefined)[] = [];
+    const { gateway, rows, spent } = withKeys((key, req) => {
+      used.push(`${key} ${req.effort}`);
+      return Promise.resolve(ok());
+    });
+    const req = call({ model: 'unpriced', request: { ...call().request, effort: 'high' } });
+    expect(await run(gateway, req).done).toMatchObject({ status: 'ok', lane: 'own-openai' });
+    expect(used).toEqual(['sk-own high']);
+    expect(rows[0]).toMatchObject({ lane: 'own-openai', costMicroUsd: 0, inputTokens: 100 });
+    expect(spent('t1')).toBe(0);
+  });
+
+  it('is never used for another workspace, whose slow calls it does not wait for', async () => {
+    const used: (string | undefined)[] = [];
+    const { gateway } = withKeys((key, req) => {
+      used.push(key);
+      return key ? hang(req) : Promise.resolve(ok());
+    });
+    const abort = new AbortController();
+    const stuck = run(gateway, call(), abort.signal);
+    await tick();
+    expect(await run(gateway, call({ tenantId: 't2' })).done).toMatchObject({
+      status: 'ok',
+      lane: 'oa',
+    });
+    expect(used).toEqual(['sk-own', undefined]);
+    abort.abort();
+    await stuck.done;
+  });
+
+  it("does not fail over to the deployment's keys", async () => {
+    const used: (string | undefined)[] = [];
+    const { gateway } = withKeys((key) => {
+      used.push(key);
+      return Promise.reject(fail(503));
+    });
+    const first = run(gateway);
+    await first.done;
+    expect(first.events.at(-1)).toMatchObject({ type: 'error', message: 'upstream 503' });
+    const second = run(gateway);
+    await second.done;
+    expect(second.events.at(-1)).toMatchObject({ type: 'error', message: 'upstream 503' });
+    const third = run(gateway);
+    await third.done;
+    expect(third.events.at(-1)).toMatchObject({
+      message: expect.stringContaining('your key') as string,
+    });
+    expect(new Set(used)).toEqual(new Set(['sk-own']));
+  });
+
+  it('starts over when the key is replaced', async () => {
+    const { gateway, keys } = withKeys((key) =>
+      key === 'sk-own' ? Promise.reject(fail(503)) : Promise.resolve(ok()),
+    );
+    await run(gateway).done;
+    await run(gateway).done;
+    keys.t1 = { id: 'key-2', apiKey: 'sk-new' };
+    expect(await run(gateway).done).toMatchObject({ status: 'ok' });
+  });
+
+  it('says what to do when nobody has a key for the provider', async () => {
+    const { gateway } = withKeys(() => Promise.resolve(ok()), {});
+    const { events, done } = run(gateway, call({ provider: 'anthropic', model: 'claude' }));
+    await done;
+    expect(events.at(-1)).toMatchObject({
+      kind: 'auth',
+      message: expect.stringContaining('add one in Settings') as string,
+    });
+  });
+});
+
 describe('gateway over http', () => {
   const servers: Server[] = [];
   afterEach(async () => {

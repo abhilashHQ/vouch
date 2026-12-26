@@ -2,6 +2,7 @@ import { Writable } from 'node:stream';
 import { randomUUID } from 'node:crypto';
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import type { AgentEvent, AgentMode, AgentStatus } from '@tarebox/agent';
+import type { ModelOption } from '@tarebox/db';
 import { emptyUsage, type Usage } from '@tarebox/llm';
 import type { Sandbox } from '@tarebox/sandbox';
 
@@ -42,6 +43,8 @@ export type CodexOptions = {
   repo?: boolean;
   testCommand: string | null;
   model?: string;
+  effort?: string;
+  fast?: boolean;
   auth: CodexAuth;
   timeoutMs?: number;
   onEvent?: (event: AgentEvent) => void;
@@ -315,12 +318,102 @@ function lineSplitter(onLine: (line: string) => void): Writable {
 }
 
 /**
- * Runs Codex CLI headless inside the agent's sandbox. The host's Codex login goes in for this phase
- * only, the box gets the network only for this phase, and both are taken away before verify runs.
+ * Runs `use` with the host's Codex login in the box and its network on. Both are taken away again
+ * before this returns, whatever happened, and a login Codex refreshed is written back.
  */
+async function withLogin<T>(box: Sandbox, login: CodexAuth, use: () => Promise<T>): Promise<T> {
+  const auth = await login.read();
+  const wrote = await box.exec(
+    ['sh', '-c', `umask 077 && mkdir -p ${CODEX_HOME} && cat > ${CODEX_HOME}/auth.json`],
+    { stdin: auth },
+  );
+  if (wrote.exitCode !== 0) throw new CodexError(`writing the Codex login failed: ${wrote.stderr}`);
+
+  let outcome: { value: T } | { error: unknown };
+  try {
+    await box.connectNetwork();
+    outcome = { value: await use() };
+  } catch (error) {
+    outcome = { error };
+  }
+  await box.killStrays().catch(() => {});
+  await box.disconnectNetwork();
+  const after = await box.exec(['cat', `${CODEX_HOME}/auth.json`]).catch(() => null);
+  if (after?.exitCode === 0 && after.stdout !== auth && isLogin(after.stdout)) {
+    await login.write(after.stdout);
+  }
+  const wiped = await box.exec(['rm', '-rf', CODEX_HOME]);
+  if (wiped.exitCode !== 0)
+    throw new CodexError(`removing the Codex login failed: ${wiped.stderr}`);
+  if ('error' in outcome) throw outcome.error;
+  return outcome.value;
+}
+
+type CatalogEntry = {
+  slug?: string;
+  display_name?: string;
+  visibility?: string;
+  default_reasoning_level?: string;
+  supported_reasoning_levels?: { effort?: string }[];
+  service_tiers?: { id?: string }[];
+};
+
+/** Keeps a turn going past its reply for long jobs, which CODEX_TIMEOUT_MS would cut off. */
+const UNBOUNDED_EFFORT = 'persistent';
+const FAST_TIER = 'priority';
+
+export function codexModels(catalog: string): ModelOption[] {
+  const { models = [] } = JSON.parse(catalog) as { models?: CatalogEntry[] };
+  return models.flatMap((m): ModelOption[] => {
+    if (!m.slug || m.visibility !== 'list') return [];
+    const efforts = (m.supported_reasoning_levels ?? []).flatMap(({ effort }) =>
+      effort && effort !== UNBOUNDED_EFFORT ? [effort] : [],
+    );
+    const standard = m.default_reasoning_level;
+    return [
+      {
+        id: m.slug,
+        label: m.display_name ?? m.slug,
+        ...(efforts.length > 0 ? { efforts } : {}),
+        ...(standard && efforts.includes(standard) ? { defaultEffort: standard } : {}),
+        ...(m.service_tiers?.some((t) => t.id === FAST_TIER) ? { fast: true } : {}),
+      },
+    ];
+  });
+}
+
+/** The models this login can run, asked of the Codex version in the sandbox that will run them. */
+export async function listCodexModels(box: Sandbox, auth: CodexAuth): Promise<ModelOption[]> {
+  const res = await withLogin(box, auth, () =>
+    box.exec(['codex', 'debug', 'models'], {
+      env: { CODEX_HOME },
+      maxOutputBytes: 8 * 1024 * 1024,
+      timeoutMs: 60_000,
+    }),
+  );
+  if (res.exitCode !== 0 || res.truncated)
+    throw new CodexError(`listing models failed: ${res.stderr.trim().slice(-500)}`);
+  return codexModels(res.stdout);
+}
+
+export const codexArgs = (o: Pick<CodexOptions, 'root' | 'model' | 'effort' | 'fast'>) => [
+  'codex',
+  'exec',
+  '--json',
+  '--ephemeral',
+  '--skip-git-repo-check',
+  '--dangerously-bypass-approvals-and-sandbox',
+  '-C',
+  o.root,
+  ...(o.model ? ['-m', o.model] : []),
+  ...(o.effort ? ['-c', `model_reasoning_effort="${o.effort}"`] : []),
+  ...(o.fast ? ['-c', `service_tier="${FAST_TIER}"`] : []),
+  '-',
+];
+
+/** Runs Codex CLI headless inside the agent's sandbox. */
 export async function runCodex(opts: CodexOptions): Promise<CodexResult> {
   const { box } = opts;
-  const auth = await opts.auth.read();
   const events = codexEvents((e) => {
     opts.onEvent?.(e);
     if (e.type !== 'tool' || e.name !== 'changed_file') edits?.check();
@@ -331,51 +424,17 @@ export async function runCodex(opts: CodexOptions): Promise<CodexResult> {
       ? null
       : await watchEdits(box, opts.root, events.changed);
 
-  const wrote = await box.exec(
-    ['sh', '-c', `umask 077 && mkdir -p ${CODEX_HOME} && cat > ${CODEX_HOME}/auth.json`],
-    { stdin: auth },
-  );
-  if (wrote.exitCode !== 0) throw new CodexError(`writing the Codex login failed: ${wrote.stderr}`);
-
-  let res;
-  let crashed: { error: unknown } | undefined;
-  try {
-    await box.connectNetwork();
-    res = await box.exec(
-      [
-        'codex',
-        'exec',
-        '--json',
-        '--ephemeral',
-        '--skip-git-repo-check',
-        '--dangerously-bypass-approvals-and-sandbox',
-        '-C',
-        opts.root,
-        ...(opts.model ? ['-m', opts.model] : []),
-        '-',
-      ],
-      {
-        cwd: opts.root,
-        env: { CODEX_HOME },
-        stdin: codexPrompt(opts),
-        stdout: lineSplitter(events.line),
-        timeoutMs: opts.timeoutMs ?? CODEX_TIMEOUT_MS,
-      },
-    );
+  const res = await withLogin(box, opts.auth, async () => {
+    const ran = await box.exec(codexArgs(opts), {
+      cwd: opts.root,
+      env: { CODEX_HOME },
+      stdin: codexPrompt(opts),
+      stdout: lineSplitter(events.line),
+      timeoutMs: opts.timeoutMs ?? CODEX_TIMEOUT_MS,
+    });
     await edits?.finish();
-  } catch (error) {
-    crashed = { error };
-  }
-  await box.killStrays().catch(() => {});
-  await box.disconnectNetwork();
-  const after = await box.exec(['cat', `${CODEX_HOME}/auth.json`]).catch(() => null);
-  if (after?.exitCode === 0 && after.stdout !== auth && isLogin(after.stdout)) {
-    await opts.auth.write(after.stdout);
-  }
-  const wiped = await box.exec(['rm', '-rf', CODEX_HOME]);
-  if (wiped.exitCode !== 0)
-    throw new CodexError(`removing the Codex login failed: ${wiped.stderr}`);
-  if (crashed || !res) throw crashed?.error;
+    return ran;
+  });
 
   const { usage, summary, completed, failure } = events.result();
   if (res.timedOut)

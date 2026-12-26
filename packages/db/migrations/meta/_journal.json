@@ -169,6 +169,20 @@
       "when": 1798127585926,
       "tag": "0023_github_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798182291791,
+      "tag": "0024_model_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798183726758,
+      "tag": "0025_provider_keys",
+      "breakpoints": true
     }
   ]
 }

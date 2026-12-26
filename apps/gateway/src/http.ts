@@ -28,6 +28,7 @@ const requestSchema = z.object({
       )
       .optional(),
     maxTokens: z.number().int().positive().optional(),
+    effort: z.string().min(1).max(20).optional(),
   }),
 });
 

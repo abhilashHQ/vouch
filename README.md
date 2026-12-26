@@ -30,7 +30,7 @@ fork. It hasn't been sent to the Jenkins project.
 - **You open the PR.** You commit when the work looks right (Tarebox drafts the message, you edit
   it), then hit Create PR. A GitHub App pushes the branch with short-lived, repo-scoped tokens that
   never enter the sandbox.
-- **Any provider.** Anthropic, OpenAI, Gemini or OpenRouter, picked per chat, through an LLM
+- **Any provider.** Anthropic, OpenAI, Gemini or OpenRouter, picked per message, through an LLM
   gateway that holds the keys.
 
 ![The Checks tab: 162 of 162 tests passed, and nothing flagged in the diff](docs/media/app-checks.webp)
@@ -193,6 +193,8 @@ In `.env`, set:
 - `DATABASE_URL` and `DATABASE_URL_UNPOOLED`: any Postgres. Neon works (pooled and direct URLs),
   or run the same container CI uses for the contention tests (below) and point both at it.
 - `LLM_PROVIDER` and `LLM_MODEL`, plus that provider's key. `mock` needs no key.
+- `KEY_ENCRYPTION_SECRET` (`openssl rand -hex 32`), to save provider keys in Settings instead
+  ([ADR 0021](docs/decisions/0021-workspace-provider-keys.md)).
 - `DEFAULT_TENANT_API_KEY`: any random string. The API binds it to the `default` tenant on
   startup.
 

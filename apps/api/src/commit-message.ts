@@ -69,12 +69,11 @@ function clean(text: string): string | null {
 
 export async function draftCommitMessage(
   session: SessionWithTurns,
-  llm: LLMProvider | null,
+  createLLM: () => LLMProvider | null,
 ): Promise<string> {
   const previous = lastCommittedDiff(session);
   const current = latestWork(session.turns)?.diff ?? '';
   const changes = changesSince(previous, current);
-  if (!llm) return fallbackMessage(changes);
 
   const since = session.commits.at(-1)?.turn ?? 0;
   const asked = session.turns
@@ -82,9 +81,12 @@ export async function draftCommitMessage(
     .map((t) => `- ${t.task}`)
     .join('\n');
   try {
+    const llm = createLLM();
+    if (!llm) return fallbackMessage(changes);
     const res = await llm.complete({
       system: SYSTEM,
-      maxTokens: 300,
+      // Room for a model that reasons first: that counts as output too.
+      maxTokens: 4000,
       messages: [
         {
           role: 'user',

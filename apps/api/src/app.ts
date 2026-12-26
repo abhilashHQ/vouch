@@ -11,6 +11,10 @@ import {
   installationIds,
   linkInstallation,
   listInstallations,
+  listProviderKeys,
+  modelsFor,
+  removeProviderKey,
+  saveProviderKey,
   tenantForKey,
   commitRefusal,
   createCommit,
@@ -23,6 +27,8 @@ import {
   listRunEvents,
   listRunsForTenant,
   listSessions,
+  type ModelCatalog,
+  type Settings,
 } from '@tarebox/db';
 import { carrier } from '@tarebox/telemetry';
 import express, { type ErrorRequestHandler, type Express } from 'express';
@@ -39,6 +45,8 @@ import {
   listEventsQuery,
   listRunsQuery,
   listSessionsQuery,
+  providerKeyBody,
+  providerParam,
   repoParams,
   runIdParam,
   settingsBody,
@@ -51,6 +59,7 @@ import { draftCommitMessage } from './commit-message.ts';
 import { parseCursor, streamRun } from './stream.ts';
 import type { AppDeps } from './types.ts';
 import { GitHubError, NotInstalledError } from '@tarebox/github';
+import { LLMError } from '@tarebox/llm';
 
 const APPROVAL_MODES = new Set(['confirm', 'edits']);
 const codexRefusal = {
@@ -58,10 +67,22 @@ const codexRefusal = {
   message: "the Codex engine can't stop for approvals; use plan or auto",
 };
 
-const configFrom = ({ provider, model }: { provider?: string; model?: string }) => ({
+const configFrom = ({ provider, ...rest }: Settings) => ({
   ...(provider === 'codex' ? { engine: 'codex' } : provider ? { provider } : {}),
-  ...(model ? { model } : {}),
+  ...rest,
 });
+
+/** Why the picked model can't run with these options, going by what it's listed with. */
+function optionRefusal(config: Record<string, unknown>, catalog: ModelCatalog): string | null {
+  const provider = config.engine === 'codex' ? 'codex' : config.provider;
+  const model = catalog[String(provider)]?.find((m) => m.id === config.model);
+  if (!model) return null;
+  if (typeof config.effort === 'string' && !model.efforts?.includes(config.effort)) {
+    return `${model.label} has no ${config.effort} reasoning level`;
+  }
+  if (config.fast && !model.fast) return `${model.label} has no fast mode`;
+  return null;
+}
 
 const errorHandler: ErrorRequestHandler = (err: unknown, _req, res, _next) => {
   if (err instanceof QuotaExceededError) {
@@ -223,6 +244,11 @@ export function createApp(deps: AppDeps): Express {
       res.status(400).json(codexRefusal);
       return;
     }
+    const why = optionRefusal(config, await modelsFor(deps.db, req.tenant.id));
+    if (why) {
+      res.status(400).json({ error: 'option_unsupported', message: why });
+      return;
+    }
     const { session, run } = await createSession(
       deps.db,
       {
@@ -234,6 +260,10 @@ export function createApp(deps: AppDeps): Express {
     res.status(201).location(`/sessions/${session.id}`).json({ session, run });
   });
 
+  app.get('/models', async (req, res) => {
+    res.json({ models: await modelsFor(deps.db, req.tenant.id) });
+  });
+
   app.get('/settings', async (req, res) => {
     res.json({ settings: await getSettings(deps.db, req.tenant.id) });
   });
@@ -241,6 +271,67 @@ export function createApp(deps: AppDeps): Express {
   app.put('/settings', async (req, res) => {
     const body = definedOnly(settingsBody.parse(req.body));
     res.json({ settings: await saveSettings(deps.db, req.tenant.id, body) });
+  });
+
+  app.get('/provider-keys', async (req, res) => {
+    res.json({
+      keys: await listProviderKeys(deps.db, req.tenant.id),
+      canSave: Boolean(deps.keyBox && deps.providerModels),
+    });
+  });
+
+  app.put('/provider-keys/:provider', async (req, res) => {
+    const { provider } = providerParam.parse(req.params);
+    const { apiKey } = providerKeyBody.parse(req.body);
+    if (!deps.keyBox || !deps.providerModels) {
+      res.status(501).json({
+        error: 'provider_keys_not_configured',
+        message: 'set KEY_ENCRYPTION_SECRET for the api to save keys',
+      });
+      return;
+    }
+    let models;
+    try {
+      models = await deps.providerModels(provider, apiKey);
+    } catch (err) {
+      if (!(err instanceof LLMError)) throw err;
+      // The provider's own words can quote part of the key, so they go no further than here.
+      const refused = err.kind === 'auth';
+      res.status(refused ? 400 : 502).json(
+        refused
+          ? { error: 'key_refused', message: 'The provider refused this key. Nothing was saved.' }
+          : {
+              error: 'key_unchecked',
+              message: "The provider didn't answer, so the key wasn't checked or saved.",
+            },
+      );
+      return;
+    }
+    if (models.length === 0) {
+      res.status(400).json({
+        error: 'key_has_no_models',
+        message: 'This key works, but it has no chat models. Nothing was saved.',
+      });
+      return;
+    }
+    const key = await saveProviderKey(
+      deps.db,
+      deps.keyBox,
+      req.tenant.id,
+      provider,
+      apiKey,
+      models,
+    );
+    res.json({ key, models: models.length });
+  });
+
+  app.delete('/provider-keys/:provider', async (req, res) => {
+    const { provider } = providerParam.parse(req.params);
+    if (!(await removeProviderKey(deps.db, req.tenant.id, provider))) {
+      res.status(404).json({ error: 'not_found' });
+      return;
+    }
+    res.json({ removed: provider });
   });
 
   const github = (res: express.Response) => {
@@ -373,8 +464,12 @@ export function createApp(deps: AppDeps): Express {
       res.status(409).json({ error: 'nothing_to_commit', message: why });
       return;
     }
-    const llm = deps.createLLM ? deps.createLLM(session.config, { tenantId: req.tenant.id }) : null;
-    res.json({ message: await draftCommitMessage(session, llm) });
+    res.json({
+      message: await draftCommitMessage(
+        session,
+        () => deps.createLLM?.(session.config, { tenantId: req.tenant.id }) ?? null,
+      ),
+    });
   });
 
   app.post('/sessions/:id/commits', async (req, res) => {
@@ -452,19 +547,25 @@ export function createApp(deps: AppDeps): Express {
 
   app.post('/sessions/:id/messages', async (req, res) => {
     const { id } = runIdParam.parse(req.params);
-    const { message, mode: asked } = sendMessageBody.parse(req.body);
+    const { message, mode: asked, config: picked } = sendMessageBody.parse(req.body);
     const session = await getSession(deps.db, id, req.tenant.id);
     if (!session) {
       res.status(404).json({ error: 'not_found' });
       return;
     }
-    const codex = session.config.engine === 'codex';
+    const config = picked && definedOnly(picked);
+    const codex = (config ?? session.config).engine === 'codex';
     const mode = asked ?? (codex ? 'auto' : undefined);
     if (codex && mode && APPROVAL_MODES.has(mode)) {
       res.status(400).json(codexRefusal);
       return;
     }
-    const result = await addTurn(deps.db, id, message, mode, carrier(), req.tenant.id);
+    const why = config && optionRefusal(config, await modelsFor(deps.db, req.tenant.id));
+    if (why) {
+      res.status(400).json({ error: 'option_unsupported', message: why });
+      return;
+    }
+    const result = await addTurn(deps.db, id, message, mode, carrier(), req.tenant.id, config);
     if (!result.ok) {
       res
         .status(result.reason === 'busy' ? 409 : 404)

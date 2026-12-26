@@ -18,19 +18,25 @@ import {
 } from '@tarebox/gateway-core';
 import {
   LLMError,
+  missingKey,
   type CompletionResponse,
   type FailoverReason,
   type GatewayEvent,
   type GatewayRequest,
+  type FindOwnKey,
   type LLMErrorKind,
   type LLMProvider,
+  type OwnKey,
   type Usage,
 } from '@tarebox/llm';
 import { meters } from '@tarebox/telemetry';
 import type { Ledger, LedgerRow, TenantInfo } from './ledger.ts';
 
-/** The upstream for one model on one lane. Called per try; cache inside if construction is costly. */
-export type Upstreams = (lane: LaneConfig, model: string) => LLMProvider;
+/**
+ * The upstream for one model on one lane, with the workspace's own key on a lane that has one.
+ * Called per try; cache inside if construction is costly.
+ */
+export type Upstreams = (lane: LaneConfig, model: string, ownKey?: string) => LLMProvider;
 
 export type GatewayDeps = {
   lanes: LaneConfig[];
@@ -40,6 +46,10 @@ export type GatewayDeps = {
   ledger: Ledger;
   /** Tenant weight and budget, usually `cachedTenants(ledger)`. */
   tenant: (tenantId: string) => Promise<TenantInfo>;
+  /** The key a workspace saved for a provider, which its calls use instead of the shared lanes. */
+  ownKey?: FindOwnKey;
+  /** This replica's concurrent calls on one saved key. */
+  ownKeyCeiling?: number;
   replica: string;
   clock?: Clock;
   /** Wait before a retried call goes back on its lane, when the upstream gave no Retry-After. */
@@ -60,6 +70,9 @@ export type CallSummary = {
 
 export type Lane = {
   config: LaneConfig;
+  /** Set on a lane that belongs to one workspace's saved key. */
+  own?: OwnKey;
+  usedAt: number;
   queue: LaneQueue<Call>;
   aimd: Aimd;
   breaker: Breaker;
@@ -116,6 +129,9 @@ const BREAKER_KINDS: ReadonlySet<LLMErrorKind> = new Set([
 /** Requests default to 16k output tokens; the EWMA starts at a quarter of that (ADR 0019). */
 const INITIAL_OUTPUT_TOKENS = 4000;
 const PROBE_RECHECK_MS = 1000;
+const DEFAULT_OWN_KEY_CEILING = 8;
+/** A saved key's lane is dropped after this long without a call. */
+const OWN_LANE_IDLE_MS = 10 * 60_000;
 
 const defaultBackoff = (n: number) => Math.min(10_000, 500 * 2 ** (n - 1));
 
@@ -134,9 +150,11 @@ const promptTokens = (u: Usage) => u.inputTokens + u.cacheReadTokens + u.cacheWr
 /**
  * One replica's dispatcher (ADR 0019): a start-time fair queue and an AIMD limit per lane, retries
  * at the head of the tenant's queue, a breaker per lane and failover along the configured chains.
+ * A key a workspace saved gets a lane of its own, outside chains and budgets (ADR 0021).
  */
 export class Gateway {
   readonly lanes: Lane[];
+  readonly #ownLanes = new Map<string, Lane>();
   readonly #deps: GatewayDeps;
   readonly #clock: Clock;
   readonly #backoff: (n: number) => number;
@@ -159,14 +177,7 @@ export class Gateway {
     for (const key of named) {
       if (!isPriced(deps.prices, key)) throw new UnpricedModelError(key, deps.prices.version);
     }
-    this.lanes = deps.lanes.map((config) => ({
-      config,
-      queue: new LaneQueue<Call>({ clock: this.#clock }),
-      aimd: new Aimd({ ceiling: config.ceiling, clock: this.#clock }),
-      breaker: new Breaker({ ...deps.breaker, clock: this.#clock }),
-      output: new OutputEwma(INITIAL_OUTPUT_TOKENS),
-      inflight: 0,
-    }));
+    this.lanes = deps.lanes.map((config) => this.#makeLane(config));
     const ledger = deps.ledger;
     if (ledger.renew && ledger.renewEveryMs) {
       this.#renewer = setInterval(() => {
@@ -181,6 +192,40 @@ export class Gateway {
       }, ledger.renewEveryMs);
       this.#renewer.unref();
     }
+  }
+
+  #makeLane(config: LaneConfig, own?: OwnKey): Lane {
+    return {
+      config,
+      ...(own ? { own } : {}),
+      queue: new LaneQueue<Call>({ clock: this.#clock }),
+      aimd: new Aimd({ ceiling: config.ceiling, clock: this.#clock }),
+      breaker: new Breaker({ ...this.#deps.breaker, clock: this.#clock }),
+      output: new OutputEwma(INITIAL_OUTPUT_TOKENS),
+      inflight: 0,
+      usedAt: this.#clock(),
+    };
+  }
+
+  #ownLane(provider: LaneConfig['provider'], own: OwnKey): Lane {
+    const now = this.#clock();
+    for (const [id, lane] of this.#ownLanes) {
+      const idle = lane.inflight === 0 && lane.queue.size() === 0;
+      if (idle && now - lane.usedAt > OWN_LANE_IDLE_MS) {
+        clearTimeout(lane.wake);
+        this.#ownLanes.delete(id);
+      }
+    }
+    let lane = this.#ownLanes.get(own.id);
+    if (!lane) {
+      const ceiling = this.#deps.ownKeyCeiling ?? DEFAULT_OWN_KEY_CEILING;
+      // one name per provider, so the metrics don't grow with every saved key
+      const config = { name: `own-${provider}`, provider, ceiling, totalCeiling: ceiling };
+      lane = this.#makeLane(config, own);
+      this.#ownLanes.set(own.id, lane);
+    }
+    lane.usedAt = now;
+    return lane;
   }
 
   #lane(modelKey: string): Lane | undefined {
@@ -227,13 +272,20 @@ export class Gateway {
 
   async #admit(call: Call) {
     let info: TenantInfo;
+    let own: OwnKey | null | undefined;
+    const { provider, tenantId } = call.req;
     try {
-      info = await this.#deps.tenant(call.req.tenantId);
+      [info, own] = await Promise.all([
+        this.#deps.tenant(tenantId),
+        provider === 'mock' ? null : this.#deps.ownKey?.(tenantId, provider),
+      ]);
     } catch (err) {
       this.#fail(call, asLLMError(err, 'gateway'));
       return;
     }
-    if (!isPriced(this.#deps.prices, call.requested)) {
+    const keyless = !own && !this.lanes.some((l) => l.config.provider === provider);
+    if (!own && !isPriced(this.#deps.prices, call.requested)) {
+      if (keyless) return this.#fail(call, missingKey(provider));
       return this.#fail(
         call,
         new LLMError({
@@ -247,10 +299,11 @@ export class Gateway {
     if (call.signal.aborted) return this.#track(this.#settle(call, undefined, 'aborted'));
     call.signal.addEventListener('abort', () => this.#abort(call), { once: true });
 
-    const lane = this.#lane(call.requested);
+    const lane = own ? this.#ownLane(provider, own) : this.#lane(call.requested);
     if (!lane) {
       const next = this.#nextLane(call, call.requested);
       if (!next) {
+        if (keyless) return this.#fail(call, missingKey(provider));
         return this.#fail(
           call,
           new LLMError({
@@ -262,9 +315,9 @@ export class Gateway {
       }
       this.#move(call, next.key, next.lane, 'breaker_open');
     } else if (lane.breaker.state === 'open') {
-      call.tried.add(call.requested);
+      call.lane = lane;
       const next = this.#nextLane(call, call.requested);
-      if (!next) return this.#fail(call, this.#openError(call.requested));
+      if (!next) return this.#fail(call, this.#openError(call));
       this.#move(call, next.key, next.lane, 'breaker_open');
     } else {
       call.lane = lane;
@@ -275,8 +328,12 @@ export class Gateway {
     this.#pump(call.lane);
   }
 
-  /** The next model in the call's chain with a lane whose breaker isn't open. */
+  /**
+   * The next model in the call's chain with a lane whose breaker isn't open. A call on a workspace's
+   * own key stays on it: the chain's lanes run on the deployment's keys.
+   */
   #nextLane(call: Call, from: string): { key: string; lane: Lane } | undefined {
+    if (call.lane?.own) return undefined;
     call.tried.add(from);
     for (;;) {
       const key = nextInChain(this.#deps.chains, call.requested, call.tried);
@@ -302,11 +359,13 @@ export class Gateway {
     call.emit({ type: 'failover', from, to: key, reason });
   }
 
-  #openError(key: string) {
+  #openError(call: Call) {
     return new LLMError({
       kind: 'overloaded',
       provider: 'gateway',
-      message: `the breaker for ${key} is open and its chain is spent`,
+      message: call.lane?.own
+        ? `${call.lane.config.provider} keeps failing with your key; check it in Settings or try again in a minute`
+        : `the breaker for ${call.model} is open and its chain is spent`,
     });
   }
 
@@ -365,7 +424,7 @@ export class Gateway {
   #drainOpen(lane: Lane) {
     let call;
     while ((call = this.#take(lane))) {
-      this.#failover(call, 'breaker_open', this.#openError(call.model));
+      this.#failover(call, 'breaker_open', this.#openError(call));
     }
   }
 
@@ -387,7 +446,7 @@ export class Gateway {
       call.reserved = true;
       // every call reserves, even one whose tenant was unlimited when cached: the ledger reads the
       // budget in the same statement, so a budget set since is enforced at once
-      const refused = await this.#reserve(call, lane);
+      const refused = lane.own ? undefined : await this.#reserve(call, lane);
       if (refused) {
         // a half-open probe handed out here goes unanswered; the breaker replaces it after openMs
         lane.inflight--;
@@ -403,7 +462,7 @@ export class Gateway {
 
     call.tries++;
     call.triesOnLane++;
-    const upstream = this.#deps.upstreams(lane.config, modelOf(call.model));
+    const upstream = this.#deps.upstreams(lane.config, modelOf(call.model), lane.own?.apiKey);
     const started = this.#clock();
     let res: CompletionResponse;
     try {
@@ -412,6 +471,7 @@ export class Gateway {
         messages: call.req.request.messages,
         ...(call.req.request.tools ? { tools: call.req.request.tools } : {}),
         ...(call.req.request.maxTokens ? { maxTokens: call.req.request.maxTokens } : {}),
+        ...(call.req.request.effort ? { effort: call.req.request.effort } : {}),
         signal: call.inner.signal,
         onText: (event) => {
           if (call.done) return;
@@ -557,8 +617,10 @@ export class Gateway {
     if (call.charge) {
       call.charge.lane.queue.settle(call.req.tenantId, call.weight, spent - call.charge.tokens);
     }
-    // admission and the constructor guarantee call.model is priced
-    const cost = usage ? priceCall(this.#deps.prices, call.model, usage).microUsd : 0;
+    // a workspace pays its own provider for its own key, so that costs the deployment nothing;
+    // for the rest, admission and the constructor guarantee call.model is priced
+    const cost =
+      usage && !call.lane?.own ? priceCall(this.#deps.prices, call.model, usage).microUsd : 0;
     if (cost > 0) meters().gatewayCost.add(cost, { tenant: call.req.tenantId });
     if (usage) {
       const tokens = meters().gatewayTokens;
@@ -630,6 +692,6 @@ export class Gateway {
 
   close() {
     clearInterval(this.#renewer);
-    for (const lane of this.lanes) if (lane.wake) clearTimeout(lane.wake);
+    for (const lane of [...this.lanes, ...this.#ownLanes.values()]) clearTimeout(lane.wake);
   }
 }

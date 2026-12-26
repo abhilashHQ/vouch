@@ -1,4 +1,5 @@
 import OpenAI from 'openai';
+import { limitsFor } from '../effort.ts';
 import { kindFromStatus, LLMError, retryAfterMs, retryDelayFromBody } from '../errors.ts';
 import type {
   CompletionRequest,
@@ -180,6 +181,10 @@ export function fromFinishReason(reason: string | null, hasToolCalls: boolean): 
   }
 }
 
+/** Gemini leaves its thinking out of completion_tokens and only shows it in the total. */
+const outputOf = (usage: OpenAI.CompletionUsage | undefined) =>
+  usage ? Math.max(usage.completion_tokens, (usage.total_tokens ?? 0) - usage.prompt_tokens) : 0;
+
 export function toLLMError(provider: string, err: unknown): LLMError {
   if (err instanceof LLMError) return err;
   const base = { provider, cause: err };
@@ -213,7 +218,6 @@ export function createOpenAICompatibleProvider(opts: OpenAICompatibleOptions): L
       apiKey: opts.apiKey,
       ...(opts.baseURL ? { baseURL: opts.baseURL } : {}),
       ...(opts.headers ? { defaultHeaders: opts.headers } : {}),
-      timeout: opts.timeoutMs ?? 120_000,
       maxRetries: 0,
     });
 
@@ -222,14 +226,16 @@ export function createOpenAICompatibleProvider(opts: OpenAICompatibleOptions): L
     model: opts.model,
     async complete(req: CompletionRequest): Promise<CompletionResponse> {
       const started = performance.now();
+      const { maxTokens, timeout } = limitsFor(req.effort, opts.timeoutMs);
       try {
         const params = {
           model: opts.model,
-          max_completion_tokens: req.maxTokens ?? 16_000,
+          max_completion_tokens: req.maxTokens ?? maxTokens,
           messages: toChatMessages(req.system, req.messages),
           ...(req.tools?.length ? { tools: toChatTools(req.tools) } : {}),
+          ...(req.effort ? { reasoning_effort: req.effort as OpenAI.ReasoningEffort } : {}),
         };
-        const options = req.signal ? { signal: req.signal } : {};
+        const options = { timeout, ...(req.signal ? { signal: req.signal } : {}) };
         let result: Assembled;
         if (req.onText) {
           const onText = req.onText;
@@ -261,7 +267,7 @@ export function createOpenAICompatibleProvider(opts: OpenAICompatibleOptions): L
           ),
           usage: {
             inputTokens: (result.usage?.prompt_tokens ?? 0) - cached,
-            outputTokens: result.usage?.completion_tokens ?? 0,
+            outputTokens: outputOf(result.usage),
             cacheReadTokens: cached,
             cacheWriteTokens: 0,
           },
