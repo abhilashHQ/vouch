@@ -199,7 +199,7 @@ export async function manifestsAfter(root: string, diff: string | null): Promise
 
 export function touchesManifests(diff: string | null): boolean {
   if (!diff) return false;
-  return [...diff.matchAll(/^(?:--- a|\+\+\+ b)\/(.+)$/gm)].some(([, path]) =>
+  return [...diff.matchAll(/^(?:--- "?a|\+\+\+ "?b)\/(.+?)"?\t?$/gm)].some(([, path]) =>
     MANIFESTS.has(basename(path!)),
   );
 }

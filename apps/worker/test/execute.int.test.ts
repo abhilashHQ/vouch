@@ -486,6 +486,49 @@ describe('conversations', () => {
     ]);
   });
 
+  it('records work the agent committed itself', async () => {
+    const run = await newRun();
+    const llm = createMockProvider([
+      ...fixScript.slice(0, 2),
+      call('run_command', { command: 'git commit -qam "fix add"', timeout_sec: 10 }),
+      say('fixed and committed'),
+    ]);
+    const outcome = await runNext(deps(llm), run.id);
+    expect(outcome).toMatchObject({ kind: 'completed', status: 'succeeded' });
+    const done = await getRunGlobal(db, run.id);
+    expect(done?.diff).toContain('-  return a - b;\n+  return a + b;');
+    expect(done?.verify).toMatchObject({ exitCode: 0 });
+  });
+
+  it('records a diff over 1 MB whole, so the next turn can apply it', async () => {
+    const { session: s, run } = await session('node --test');
+    const llm = createMockProvider([
+      ...fixScript.slice(0, 2),
+      call('run_command', { command: 'seq 300000 > numbers.txt', timeout_sec: 10 }),
+      say('done'),
+    ]);
+    await runNext(deps(llm), run.id);
+    const first = await getRunGlobal(db, run.id);
+    expect(first).toMatchObject({ status: 'succeeded' });
+    expect(first?.diff?.length).toBeGreaterThan(2_000_000);
+
+    const next = await addTurn(db, s.id, 'anything else?', 'auto', undefined, DEFAULT_TENANT_ID);
+    if (!next.ok) throw new Error('turn 2 was refused');
+    await runNext(deps(createMockProvider([say('no')])), next.run.id);
+    expect((await getRunGlobal(db, next.run.id))?.diff).toBe(first?.diff);
+  });
+
+  it('says so when the changes are too big to save', async () => {
+    const run = await newRun();
+    const llm = createMockProvider([
+      call('run_command', { command: 'seq 2000000 > numbers.txt', timeout_sec: 30 }),
+      say('never reached'),
+    ]);
+    await runNext(deps(llm), run.id);
+    const done = await getRunGlobal(db, run.id);
+    expect(done).toMatchObject({ status: 'error', failureKind: 'diff_too_large', diff: null });
+  });
+
   it('stops a run that fills the disk and says why', async () => {
     const { run } = await createSession(
       db,

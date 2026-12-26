@@ -8,6 +8,7 @@ import { Note, Output } from './note';
 const TITLES: Record<string, string> = {
   apply_failed: 'The branch changed under this chat',
   disk_limit: 'The sandbox ran out of disk space',
+  diff_too_large: 'The changes are too big to save',
   budget: 'This turn hit its token limit',
   budget_exhausted: "Today's model budget is used up",
   max_steps: 'This turn hit its step limit',

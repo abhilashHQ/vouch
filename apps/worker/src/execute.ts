@@ -30,6 +30,7 @@ import { createSandbox, imageId, type ExecResult, type Sandbox } from '@tarebox/
 import { CloneError, cloneRepo, repoToken, type Checkout } from './clone.ts';
 import { approver } from './approvals.ts';
 import { CodexError, runCodex } from './codex.ts';
+import { collectDiff, DiffTooLargeError } from './collect-diff.ts';
 import { buildHistory, latestDiff } from './history.ts';
 import {
   installKey,
@@ -69,15 +70,6 @@ class Fenced extends Error {
 
 const READ_ONLY = new Set<string>(READ_ONLY_TOOL_NAMES);
 const DEFAULT_MAX_STEPS = 30;
-
-export const DIFF_COMMAND = [
-  'exclude=$(git rev-parse --git-path info/exclude)',
-  'mkdir -p "$(dirname "$exclude")"',
-  '{ grep -qx node_modules "$exclude" 2>/dev/null || echo node_modules >> "$exclude"; }',
-  'git add -A',
-  'git diff --cached --binary --no-color',
-  'git reset -q',
-].join(' && ');
 
 export type ClaimedRun = { run: Run; attempt: number; lostAttempts: number };
 
@@ -264,11 +256,8 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
     const started = performance.now();
     let diff: string | null = null;
     if (entry.kind === 'tool' && agentBox && !READ_ONLY.has(entry.name)) {
-      const now = await agentBox.exec(DIFF_COMMAND, { cwd: REPO_ROOT });
-      if (now.exitCode !== 0) {
-        throw new Error(`collecting the diff failed: ${now.stderr.trim() || now.exitCode}`);
-      }
-      if (now.stdout !== (workspaceDiff ?? '')) diff = workspaceDiff = now.stdout;
+      const now = await collectDiff(agentBox, REPO_ROOT, checkout!.commit);
+      if (now !== (workspaceDiff ?? '')) diff = workspaceDiff = now;
     }
     deps.evacuate?.throwIfAborted();
     journalWrite = appendJournal(
@@ -591,7 +580,7 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
     }
     deps.evacuate?.throwIfAborted();
     const box = sandbox;
-    const { dir } = checkout;
+    const { dir, commit } = checkout;
     const { plan } = env;
     let testCommand = run.testCommand;
     const detect = async (diff: string | null) => {
@@ -676,12 +665,9 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
       return suspended((result as AgentResult).pending);
     }
 
-    const diff = await timed('diff', () => box.exec(DIFF_COMMAND, { cwd: REPO_ROOT }));
-    if (diff.exitCode !== 0) {
-      throw new Error(`collecting the diff failed: ${diff.stderr.trim() || diff.exitCode}`);
-    }
+    const diff = await timed('diff', () => collectDiff(box, REPO_ROOT, commit));
 
-    if (run.mode === 'plan' && diff.stdout !== (base ?? '')) {
+    if (run.mode === 'plan' && diff !== (base ?? '')) {
       return await finish({
         status: 'error',
         failureKind: 'plan_changed_files',
@@ -689,28 +675,28 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
       });
     }
 
-    const checks = checkDiff(diff.stdout);
+    const checks = checkDiff(diff);
     for (const f of checks)
       log(`check: ${f.severity} ${f.kind} ${f.file}${f.line ? `:${f.line}` : ''}`);
 
-    const changed = diff.stdout !== (base ?? '');
-    if (changed) await detect(diff.stdout);
+    const changed = diff !== (base ?? '');
+    if (changed) await detect(diff);
     // a command the user set always verifies; one found in the repo only verifies a change
     const verifyWith = run.mode !== 'plan' && (run.testCommand || changed) ? testCommand : null;
     let verify: ExecResult | null = null;
     if (verifyWith) {
       phase('verify');
-      const clean = !plan ? deps.sandboxImage : await cleanImage(diff.stdout);
+      const clean = !plan ? deps.sandboxImage : await cleanImage(diff);
       let target = box;
       if (clean) {
         target = await timed('verifySandbox', async () => {
           checker = await boxFrom(clean);
           abort.signal.throwIfAborted();
           await checker.putFiles(dir, REPO_ROOT);
-          if (diff.stdout) {
+          if (diff) {
             const applied = await checker.exec(['git', 'apply', '--whitespace=nowarn', '-'], {
               cwd: REPO_ROOT,
-              stdin: diff.stdout,
+              stdin: diff,
             });
             if (applied.exitCode !== 0) {
               throw new Error(`this turn's diff did not apply for verification: ${applied.stderr}`);
@@ -740,7 +726,7 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
       () => false,
     );
     const keepIfRecorded = (outcome: RunOutcome) => {
-      if (reusable && outcome.kind === 'completed' && outcome.recorded) keepDiff = diff.stdout;
+      if (reusable && outcome.kind === 'completed' && outcome.recorded) keepDiff = diff;
       return outcome;
     };
 
@@ -748,7 +734,7 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
       return keepIfRecorded(
         await finish({
           status: 'succeeded',
-          diff: diff.stdout,
+          diff,
           checks,
           ...(verified ? { verify: verified } : {}),
           ...summaryOf(result.summary),
@@ -758,7 +744,7 @@ async function attemptRun(deps: WorkerDeps, run: Run, attempt: number): Promise<
     return keepIfRecorded(
       await finish({
         status: 'failed',
-        diff: diff.stdout,
+        diff,
         checks,
         ...(verified ? { verify: verified } : {}),
         failureKind: result.status === 'finished' ? 'tests_failed' : result.status,
@@ -856,6 +842,8 @@ function describeError(err: unknown): { failureKind: string; failureDetail: stri
       failureDetail: `the changes from earlier in this chat no longer apply to the branch, which changed since (for example, this chat's pull request was merged). Start a new chat to keep working from the current branch.\n\n${err.message}`,
     };
   }
+  if (err instanceof DiffTooLargeError)
+    return { failureKind: 'diff_too_large', failureDetail: err.message };
   if (err instanceof CodexError) return { failureKind: 'codex_failed', failureDetail: err.message };
   if (err instanceof LLMError && err.kind === 'budget_exhausted') {
     return { failureKind: 'budget_exhausted', failureDetail: err.message.slice(0, 2000) };

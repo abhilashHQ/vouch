@@ -68,6 +68,60 @@ describe('parseDiff', () => {
     });
     expect(png).toMatchObject({ path: 'logo.png', binary: true, bytes: 2048, addedLines: [] });
   });
+
+  // git ends a path holding a space with a tab, and quotes one holding a tab, quote or non-ASCII byte
+  it.each([
+    [
+      'a space',
+      'a dir/.env',
+      ['diff --git a/a dir/.env b/a dir/.env', '--- /dev/null', '+++ b/a dir/.env\t'],
+    ],
+    [
+      'non-ASCII characters',
+      'café/.env',
+      [
+        String.raw`diff --git "a/caf\303\251/.env" "b/caf\303\251/.env"`,
+        '--- /dev/null',
+        String.raw`+++ "b/caf\303\251/.env"`,
+      ],
+    ],
+    [
+      'a space and non-ASCII characters',
+      'my café/.env',
+      [
+        String.raw`diff --git "a/my caf\303\251/.env" "b/my caf\303\251/.env"`,
+        '--- /dev/null',
+        `${String.raw`+++ "b/my caf\303\251/.env"`}\t`,
+      ],
+    ],
+    [
+      'quotes, tabs and backslashes',
+      'a"b\tc\\d',
+      [
+        String.raw`diff --git "a/a\"b\tc\\d" "b/a\"b\tc\\d"`,
+        '--- /dev/null',
+        String.raw`+++ "b/a\"b\tc\\d"`,
+      ],
+    ],
+    ['" b/" in an empty file', 'x b/y.yml', ['diff --git a/x b/y.yml b/x b/y.yml']],
+    [
+      'non-ASCII characters in an empty file',
+      'é.yml',
+      [String.raw`diff --git "a/\303\251.yml" "b/\303\251.yml"`],
+    ],
+    [
+      'a new name after a rename',
+      'to é.txt',
+      [
+        String.raw`diff --git a/from.txt "b/to \303\251.txt"`,
+        'similarity index 100%',
+        'rename from from.txt',
+        String.raw`rename to "to \303\251.txt"`,
+      ],
+    ],
+  ])('reads a path with %s', (_, path, lines) => {
+    expect(parseDiff(lines.join('\n')).map((f) => f.path)).toEqual([path]);
+  });
 });
 
 describe('checkDiff', () => {
@@ -116,6 +170,30 @@ describe('checkDiff', () => {
     ]);
     expect(checkDiff(created('apps/api/.env.local', ['X=1']))).toHaveLength(1);
     expect(checkDiff(created('.env.example', ['X=']))).toEqual([]);
+  });
+
+  it('blocks environment and workflow files however git writes their path', () => {
+    const file = (header: string, target: string) =>
+      [header, 'new file mode 100644', '--- /dev/null', target, '@@ -0,0 +1 @@', '+x'].join('\n');
+    expect(
+      checkDiff(file('diff --git a/a dir/.env b/a dir/.env', '+++ b/a dir/.env\t')),
+    ).toMatchObject([{ kind: 'secret', severity: 'block', file: 'a dir/.env' }]);
+    expect(
+      checkDiff(
+        file(
+          String.raw`diff --git "a/caf\303\251/.env" "b/caf\303\251/.env"`,
+          String.raw`+++ "b/caf\303\251/.env"`,
+        ),
+      ),
+    ).toMatchObject([{ kind: 'secret', severity: 'block', file: 'café/.env' }]);
+    expect(
+      checkDiff(
+        file(
+          String.raw`diff --git "a/.github/workflows/d\303\251.yml" "b/.github/workflows/d\303\251.yml"`,
+          String.raw`+++ "b/.github/workflows/d\303\251.yml"`,
+        ),
+      ),
+    ).toMatchObject([{ kind: 'workflow', severity: 'block', file: '.github/workflows/dé.yml' }]);
   });
 
   it('blocks workflow changes, which the app cannot push', () => {

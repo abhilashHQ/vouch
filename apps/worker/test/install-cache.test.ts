@@ -138,6 +138,13 @@ describe('touchesManifests', () => {
     expect(touchesManifests(diff('src/index.js'))).toBe(false);
     expect(touchesManifests(null)).toBe(false);
   });
+
+  it('spots them in folders whose names git quotes or ends with a tab', () => {
+    expect(touchesManifests('--- a/my app/package.json\t\n+++ b/my app/package.json\t\n')).toBe(
+      true,
+    );
+    expect(touchesManifests(String.raw`+++ "b/caf\303\251/package.json"`)).toBe(true);
+  });
 });
 
 const origin = {
