@@ -181,6 +181,10 @@ export function fromFinishReason(reason: string | null, hasToolCalls: boolean): 
   }
 }
 
+/** Gemini leaves its thinking out of completion_tokens and only shows it in the total. */
+const outputOf = (usage: OpenAI.CompletionUsage | undefined) =>
+  usage ? Math.max(usage.completion_tokens, (usage.total_tokens ?? 0) - usage.prompt_tokens) : 0;
+
 export function toLLMError(provider: string, err: unknown): LLMError {
   if (err instanceof LLMError) return err;
   const base = { provider, cause: err };
@@ -263,7 +267,7 @@ export function createOpenAICompatibleProvider(opts: OpenAICompatibleOptions): L
           ),
           usage: {
             inputTokens: (result.usage?.prompt_tokens ?? 0) - cached,
-            outputTokens: result.usage?.completion_tokens ?? 0,
+            outputTokens: outputOf(result.usage),
             cacheReadTokens: cached,
             cacheWriteTokens: 0,
           },

@@ -48,7 +48,7 @@ const OPENAI_CHAT = /^(gpt-[4-9]|o\d)/;
 const OPENAI_OTHER =
   /audio|cyber|deep-research|image|instruct|live|realtime|search|transcribe|tts|-\d{4}-\d{2}-\d{2}$|-\d{4}(-preview)?$/;
 const GEMINI_OTHER =
-  /audio|banana|computer-use|customtools|embedding|image|live|omni|robotics|tts|-\d{3}$/;
+  /audio|banana|computer-use|customtools|embedding|image|live|omni|robotics|transcribe|tts|-\d{3}$/;
 
 async function getJson<T>(
   provider: KeyedProvider,

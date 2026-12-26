@@ -96,6 +96,7 @@ describe('listProviderModels', () => {
           { name: 'models/gemini-2.0-flash', supportedGenerationMethods: gen },
           { name: 'models/gemini-embedding-1', supportedGenerationMethods: ['embedContent'] },
           { name: 'models/gemini-3.5-flash-image', supportedGenerationMethods: gen },
+          { name: 'models/gemini-3.5-transcribe', supportedGenerationMethods: gen },
         ],
       },
     ]);
