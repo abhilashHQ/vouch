@@ -22,6 +22,7 @@ import {
   getSettings,
   pullRequestRefusal,
   saveSettings,
+  recordPublishError,
   setPublishState,
   unlinkInstallation,
   listRunEvents,
@@ -30,6 +31,7 @@ import {
   type ModelCatalog,
   type Settings,
 } from '@tarebox/db';
+import type { PublishJobData } from '@tarebox/queue';
 import { carrier } from '@tarebox/telemetry';
 import express, { type ErrorRequestHandler, type Express } from 'express';
 import { ZodError } from 'zod';
@@ -62,6 +64,8 @@ import { GitHubError, NotInstalledError } from '@tarebox/github';
 import { LLMError } from '@tarebox/llm';
 
 const APPROVAL_MODES = new Set(['confirm', 'edits']);
+const QUEUE_UNAVAILABLE =
+  "Your commits are saved, but the push couldn't be queued. Try again in a minute.";
 const codexRefusal = {
   error: 'mode_unsupported',
   message: "the Codex engine can't stop for approvals; use plan or auto",
@@ -452,6 +456,19 @@ export function createApp(deps: AppDeps): Express {
     res.json({ session });
   });
 
+  /** The state is written first, so it can't overwrite that of a worker that is already done. */
+  const queuePublish = async (job: PublishJobData, tenantId: string): Promise<boolean> => {
+    await setPublishState(deps.db, job.sessionId, 'queued', tenantId);
+    try {
+      await deps.enqueuePublish(job);
+      return true;
+    } catch (err) {
+      console.error(`queueing a publish for session ${job.sessionId} failed`, err);
+      await recordPublishError(deps.db, job.sessionId, QUEUE_UNAVAILABLE);
+      return false;
+    }
+  };
+
   app.post('/sessions/:id/commits/draft', async (req, res) => {
     const { id } = runIdParam.parse(req.params);
     const session = await getSession(deps.db, id, req.tenant.id);
@@ -492,8 +509,7 @@ export function createApp(deps: AppDeps): Express {
       return;
     }
     if (session.prNumber) {
-      await deps.enqueuePublish({ sessionId: id, turn, openPullRequest: false }).catch(() => {});
-      await setPublishState(deps.db, id, 'queued', req.tenant.id);
+      await queuePublish({ sessionId: id, turn, openPullRequest: false }, req.tenant.id);
     }
     res.status(201).json({ commit });
   });
@@ -511,13 +527,10 @@ export function createApp(deps: AppDeps): Express {
       return;
     }
     const turn = latestWork(session.turns)!.turn!;
-    try {
-      await deps.enqueuePublish({ sessionId: id, turn, openPullRequest: true });
-    } catch {
-      res.status(503).json({ error: 'queue_unavailable' });
+    if (!(await queuePublish({ sessionId: id, turn, openPullRequest: true }, req.tenant.id))) {
+      res.status(503).json({ error: 'queue_unavailable', message: QUEUE_UNAVAILABLE });
       return;
     }
-    await setPublishState(deps.db, id, 'queued', req.tenant.id);
     res.status(202).json({ session: { ...session, publishState: 'queued' } });
   });
 
