@@ -2,7 +2,12 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type OpenAI from 'openai';
 import type { LLMError } from './errors.ts';
 
-export type TextBlock = { type: 'text'; text: string };
+export type TextBlock = {
+  type: 'text';
+  text: string;
+  /** OpenAI marks commentary and final answers, and wants the mark back on replay. */
+  phase?: string;
+};
 
 export type ToolCallBlock = {
   type: 'tool_call';
@@ -39,6 +44,8 @@ export type CompletionRequest = {
   messages: Message[];
   tools?: ToolSpec[];
   maxTokens?: number;
+  /** Reasoning level, in the provider's own words; its default when absent. */
+  effort?: string;
   signal?: AbortSignal;
   onText?: (event: TextEvent) => void;
 };
@@ -105,14 +112,11 @@ export type RetryOptions = {
   random?: () => number;
 };
 
-export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
-
 export type AnthropicOptions = {
   model: string;
   apiKey?: string;
   baseURL?: string;
   timeoutMs?: number;
-  effort?: Effort;
   client?: Anthropic;
 };
 
@@ -123,6 +127,13 @@ export type OpenAICompatibleOptions = {
   baseURL?: string;
   timeoutMs?: number;
   headers?: Record<string, string>;
+  client?: OpenAI;
+};
+
+export type OpenAIOptions = {
+  model: string;
+  apiKey: string;
+  timeoutMs?: number;
   client?: OpenAI;
 };
 
@@ -138,6 +149,14 @@ export type MockProvider = LLMProvider & { readonly calls: CompletionRequest[] }
 
 export type ProviderName = 'mock' | 'anthropic' | 'openai' | 'gemini' | 'openrouter';
 
+/** The providers that take an API key. */
+export type KeyedProvider = Exclude<ProviderName, 'mock'>;
+
+/** A key a workspace saved for itself. `id` changes when the key is replaced. */
+export type OwnKey = { id: string; apiKey: string };
+
+export type FindOwnKey = (tenantId: string, provider: KeyedProvider) => Promise<OwnKey | null>;
+
 export type LLMConfig = {
   provider: ProviderName;
   model: string;
@@ -147,6 +166,17 @@ export type LLMConfig = {
   /** mock only: answers by how far the conversation got, for load and chaos runs. */
   mockScript?: MockTurn[];
   mockLatencyMs?: number;
+};
+
+/** A model someone can pick, and what it lets them set. */
+export type ModelOption = {
+  id: string;
+  label: string;
+  /** Reasoning levels, lightest first; absent when the model has none to pick. */
+  efforts?: string[];
+  defaultEffort?: string;
+  /** Has a faster, costlier tier. */
+  fast?: boolean;
 };
 
 /** The body of `POST /v1/complete` on the gateway (ADR 0019). */
@@ -161,6 +191,7 @@ export type GatewayRequest = {
     messages: Message[];
     tools?: ToolSpec[];
     maxTokens?: number;
+    effort?: string;
   };
 };
 

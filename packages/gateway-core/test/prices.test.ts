@@ -88,7 +88,7 @@ describe('packages/llm/prices.json', () => {
 
   it('prices every default model', () => {
     for (const provider of ['mock', 'anthropic'] as const) {
-      const { model } = loadLLMConfig({ LLM_PROVIDER: provider });
+      const { model } = loadLLMConfig({ LLM_PROVIDER: provider }, { requireKey: false });
       expect(parsed.models[`${provider}/${model}`]).toBeDefined();
     }
   });

@@ -135,6 +135,8 @@ export type AgentOptions = {
   maxSteps?: number;
   maxNudges?: number;
   maxTokens?: number;
+  /** Reasoning level for every step; the model's default when absent. */
+  effort?: string;
   tokenBudget?: number;
   signal?: AbortSignal;
   onEvent?: (event: AgentEvent) => void;

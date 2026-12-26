@@ -157,6 +157,26 @@ describe('createOpenAICompatibleProvider', () => {
     });
   });
 
+  it.each([
+    ['left out of the completion, as Gemini does', 2, 469, 436],
+    ['already in the completion', 436, 469, 436],
+  ])('counts thinking %s', async (_, completion_tokens, total_tokens, outputTokens) => {
+    const provider = createOpenAICompatibleProvider({
+      provider: 'gemini',
+      model: 'm',
+      apiKey: 'k',
+      client: fakeClient(() =>
+        Promise.resolve({
+          model: 'm',
+          choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: '15' } }],
+          usage: { prompt_tokens: 33, completion_tokens, total_tokens },
+        }),
+      ),
+    });
+    const res = await provider.complete({ system: 's', messages: [] });
+    expect(res.usage).toMatchObject({ inputTokens: 33, outputTokens });
+  });
+
   it('takes the retry delay from the error body when there is no header', async () => {
     const body = {
       details: [{ '@type': 'type.googleapis.com/google.rpc.RetryInfo', retryDelay: '54s' }],

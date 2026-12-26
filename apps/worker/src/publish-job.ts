@@ -51,7 +51,7 @@ export async function handlePublish(deps: PublishJobDeps, job: PublishJobData): 
     const text = opening
       ? await describePullRequest(
           before,
-          deps.createLLM ? deps.createLLM(before.config, { tenantId: before.tenantId }) : null,
+          () => deps.createLLM?.(before.config, { tenantId: before.tenantId }) ?? null,
         )
       : null;
 

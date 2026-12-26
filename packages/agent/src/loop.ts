@@ -126,6 +126,7 @@ export async function runAgent(opts: AgentOptions): Promise<AgentResult> {
         messages,
         ...(tools ? { tools } : {}),
         ...(opts.maxTokens ? { maxTokens: opts.maxTokens } : {}),
+        ...(opts.effort ? { effort: opts.effort } : {}),
         ...(opts.signal ? { signal: opts.signal } : {}),
         ...(onText ? { onText: (event: TextEvent) => onText(step, event) } : {}),
       }));

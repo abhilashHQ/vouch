@@ -2,9 +2,10 @@ import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cancelRunAction } from '@/app/actions';
-import { getRun, runEventsFor } from '@/lib/api';
+import { getRun, listModels, runEventsFor } from '@/lib/api';
 import { parseDiff } from '@/lib/diff';
 import { duration, repoName, time, tokens } from '@/lib/format';
+import { describeModel } from '@/lib/models';
 import { toolCount } from '@/lib/tools';
 import { ACTIVE } from '@/lib/types';
 import { button } from '@/lib/ui';
@@ -21,7 +22,7 @@ import { Verify } from './verify';
 
 export async function RunDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const res = await getRun(id);
+  const [res, models] = await Promise.all([getRun(id), listModels()]);
   if (!res.ok) {
     if (res.status === 404 || res.status === 400) notFound();
     return (
@@ -38,7 +39,7 @@ export async function RunDetail({ params }: { params: Promise<{ id: string }> })
   const facts = [
     run.repoUrl ? repoName(run.repoUrl) : 'No repo',
     run.testCommand,
-    run.config.model,
+    describeModel(run.config, models.ok ? models.data.models : {}),
   ].filter(Boolean);
 
   return (

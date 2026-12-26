@@ -66,6 +66,7 @@ export function createGatewayProvider(opts: GatewayOptions): LLMProvider {
           messages: req.messages,
           ...(req.tools ? { tools: req.tools } : {}),
           ...(req.maxTokens ? { maxTokens: req.maxTokens } : {}),
+          ...(req.effort ? { effort: req.effort } : {}),
         },
       };
       const payload = JSON.stringify(body);

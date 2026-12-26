@@ -1,6 +1,13 @@
-import { abandonRun, claimNext, createDb, leaseSplitSql } from '@tarebox/db';
-import { createLLM as llmFor, type LLMScope } from '@tarebox/llm';
-import { readFileSync } from 'node:fs';
+import {
+  abandonRun,
+  claimNext,
+  createDb,
+  keyBox,
+  leaseSplitSql,
+  openProviderKey,
+} from '@tarebox/db';
+import { createLLM as llmFor, type FindOwnKey, type LLMScope } from '@tarebox/llm';
+import { existsSync, readFileSync } from 'node:fs';
 import { githubApp } from '@tarebox/github';
 import {
   createRedis,
@@ -17,6 +24,7 @@ import {
 import { reapSandboxes } from '@tarebox/sandbox';
 import { carrier, gauge, meters, startTelemetry } from '@tarebox/telemetry';
 import { Worker } from 'bullmq';
+import { keepCatalogFresh, refreshApiModels, refreshCodexModels } from './catalog.ts';
 import { createClaimLoop } from './claim-loop.ts';
 import { listenUrl, loadEnv } from './env.ts';
 import { fileAuth } from './codex.ts';
@@ -59,8 +67,11 @@ const sessions = sessionSandboxes({
   log: (line) => console.log(line),
 });
 
+const box = env.KEY_ENCRYPTION_SECRET ? keyBox(env.KEY_ENCRYPTION_SECRET) : undefined;
+const ownKey: FindOwnKey | undefined =
+  box && ((tenantId, provider) => openProviderKey(db, box, tenantId, provider));
 const createLLM = (config: RunConfig, scope: LLMScope) =>
-  llmFor(process.env, config, { ...scope, headers: () => carrier() });
+  llmFor(process.env, config, { ...scope, headers: () => carrier() }, ownKey);
 
 // sandboxes are labelled with their worker; a worker that stops beating (killed, crashed, lost its
 // machine) leaves boxes nobody will use again, and any worker's janitor removes them
@@ -91,6 +102,20 @@ async function janitor() {
 await janitor();
 const janitorTimer = setInterval(() => void janitor(), env.JANITOR_INTERVAL_MS);
 
+const catalog = {
+  db,
+  env: process.env,
+  codexAuth: existsSync(env.CODEX_AUTH_PATH) ? fileAuth(env.CODEX_AUTH_PATH) : null,
+  sandbox: {
+    image: env.SANDBOX_IMAGE,
+    owner: env.WORKER_ID,
+    ...(env.SANDBOX_RUNTIME ? { runtime: env.SANDBOX_RUNTIME } : {}),
+  },
+  log: (line: string) => console.log(line),
+};
+// Before the first claim, so the two never use the ChatGPT login together.
+await Promise.all([refreshCodexModels(catalog), refreshApiModels(catalog)]);
+
 const evacuation = new AbortController();
 const loop = createClaimLoop({
   slots: env.WORKER_CONCURRENCY,
@@ -112,6 +137,7 @@ const loop = createClaimLoop({
   pollMs: 2000,
   log: (line) => console.error(line),
 });
+const stopCatalog = keepCatalogFresh(catalog, loop.busy);
 const stopListening = listenForRuns({
   url: listenUrl(env),
   onWake: loop.wake,
@@ -199,6 +225,7 @@ gauge('tarebox.queue.depth', 'Runs eligible for a claim', async (observe) => {
 async function shutdown(signal: string) {
   console.log(`${signal}: finishing active runs, then exiting`);
   clearInterval(janitorTimer);
+  stopCatalog();
   stopDrain();
   stopSpot?.();
   await loop.pause();

@@ -30,7 +30,7 @@ export type Run = {
   task: string;
   mode: RunMode;
   testCommand: string | null;
-  config: { engine?: 'tarebox' | 'codex'; provider?: string; model?: string; maxSteps?: number };
+  config: Config;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
@@ -106,7 +106,7 @@ export type Session = {
   repoUrl: string | null;
   baseRef: string | null;
   testCommand: string | null;
-  config: { engine?: 'tarebox' | 'codex'; provider?: string; model?: string; maxSteps?: number };
+  config: Config;
   createdAt: string;
   updatedAt: string;
   branch: string | null;
@@ -144,7 +144,40 @@ export const PROVIDERS = [
 
 export type ProviderId = (typeof PROVIDERS)[number]['id'];
 
-export type Settings = { provider?: ProviderId; model?: string };
+/** Everything but ChatGPT, which signs in on the worker, runs on an API key. */
+export type KeyedProviderId = Exclude<ProviderId, 'codex'>;
+
+export type ProviderKey = { provider: KeyedProviderId; last4: string; savedAt: string };
+
+export type Settings = Omit<Config, 'engine'>;
+
+export type Config = {
+  engine?: 'tarebox' | 'codex';
+  provider?: string;
+  model?: string;
+  effort?: string;
+  fast?: boolean;
+  maxSteps?: number;
+  tokenBudget?: number;
+};
+
+export type ModelOption = {
+  id: string;
+  label: string;
+  efforts?: string[];
+  defaultEffort?: string;
+  fast?: boolean;
+};
+
+/** Models by provider. A provider with no login or key isn't in it. */
+export type ModelCatalog = Partial<Record<string, ModelOption[]>>;
+
+export type GitHubAccount = {
+  id: number;
+  login: string | null;
+  status: 'active' | 'suspended' | 'removed';
+  manageUrl: string | null;
+};
 
 export type InstalledRepo = {
   owner: string;

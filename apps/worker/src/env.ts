@@ -5,7 +5,7 @@ import pg from 'pg';
 import { z } from 'zod';
 
 // compose passes an unset variable through as an empty string
-const optionalUrl = z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional());
+const optionalText = z.preprocess((v) => (v === '' ? undefined : v), z.string().min(1).optional());
 
 // Neon's pooler is PgBouncer in transaction mode, so a LISTEN through it can silently stop. The
 // host is read by pg's own parser, the one the listener connects with, so a host query parameter,
@@ -27,8 +27,8 @@ const pooled = (url: string) => {
 
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
-  DATABASE_URL_UNPOOLED: optionalUrl,
-  LISTEN_DATABASE_URL: optionalUrl,
+  DATABASE_URL_UNPOOLED: optionalText,
+  LISTEN_DATABASE_URL: optionalText,
   SCHED_POLICY: z.enum(['fifo', 'sfq']).default('sfq'),
   REDIS_URL: z.string().min(1).default('redis://localhost:6379'),
   SANDBOX_IMAGE: z.string().min(1).default('tarebox-sandbox:dev'),
@@ -58,6 +58,8 @@ const envSchema = z.object({
     .default(10 * 60_000),
   CODEX_AUTH_PATH: z.string().default(join(homedir(), '.codex', 'auth.json')),
   CODEX_MODEL: z.string().min(1).optional(),
+  /** Opens the keys people save in Settings. Only for a worker with no gateway (ADR 0021). */
+  KEY_ENCRYPTION_SECRET: optionalText,
   GITHUB_APP_ID: z.string().optional(),
   GITHUB_APP_PRIVATE_KEY_PATH: z.string().optional(),
 });

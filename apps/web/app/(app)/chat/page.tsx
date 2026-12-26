@@ -1,14 +1,15 @@
 import type { Metadata } from 'next';
-import { NewChatForm, type RepoList } from '@/components/new-chat-form';
+import { NewChatForm, type Models, type RepoList } from '@/components/new-chat-form';
 import { PageBar } from '@/components/page-bar';
 import { Weight } from '@/components/weight';
-import { getSettings, listRepos } from '@/lib/api';
-import type { Settings } from '@/lib/types';
+import { getSettings, listModels, listRepos } from '@/lib/api';
 
 export const metadata: Metadata = { title: 'New chat' };
 
-const settings = (): Promise<Settings> =>
-  getSettings().then((res) => (res.ok ? res.data.settings : {}));
+const models = async (): Promise<Models> => {
+  const [last, all] = await Promise.all([getSettings(), listModels()]);
+  return { last: last.ok ? last.data.settings : {}, catalog: all.ok ? all.data.models : {} };
+};
 
 const repoList = (): Promise<RepoList> =>
   listRepos().then((res) =>
@@ -27,7 +28,7 @@ export default function NewChat() {
             </h1>
             <Weight className="z-10 -mb-2 h-[116px] w-34 sm:-mb-[13px] sm:h-46 sm:w-54" />
           </div>
-          <NewChatForm repos={repoList()} settings={settings()} />
+          <NewChatForm repos={repoList()} models={models()} />
         </div>
       </div>
     </>

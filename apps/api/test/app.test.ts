@@ -7,16 +7,21 @@ import {
   completeRun,
   getRunForTenant,
   getSession,
+  keyBox,
+  openProviderKey,
+  publishModels,
   recordPullRequest,
   setPublishState,
+  withdrawModels,
 } from '@tarebox/db';
 import { claimRun, reset, testDb, type TestDb } from '@tarebox/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { createMockProvider } from '@tarebox/llm';
+import { createMockProvider, LLMError } from '@tarebox/llm';
 import type { PublishJobData } from '@tarebox/queue';
 import { createApp } from '../src/app.ts';
 import { fakeLive } from './fake-live.ts';
 
+const box = keyBox('ab'.repeat(32));
 let db: TestDb;
 let server: Server;
 let base: string;
@@ -30,6 +35,17 @@ beforeAll(async () => {
   authorization = `Bearer ${await createApiKey(db, DEFAULT_TENANT_ID)}`;
   const app = createApp({
     db,
+    keyBox: box,
+    providerModels: (provider, apiKey) =>
+      apiKey.startsWith('good')
+        ? Promise.resolve([{ id: 'm', label: 'M', efforts: ['low'] }])
+        : Promise.reject(
+            new LLMError({
+              kind: apiKey.startsWith('down') ? 'network' : 'auth',
+              provider,
+              message: `rejected ${apiKey}`,
+            }),
+          ),
     enqueuePublish: async (job) => {
       await onEnqueue?.(job);
       published.push(job);
@@ -274,6 +290,83 @@ describe('sessions', () => {
     );
     const next = await post(`/sessions/${id}/messages`, { message: 'go' });
     expect(next.body.run).toMatchObject({ mode: 'auto' });
+  });
+
+  it('takes a different model for each message, and keeps the last one', async () => {
+    const first = { engine: 'codex', model: 'gpt-x', effort: 'high', fast: true };
+    const { session, run } = (await post('/sessions', { ...start, config: first })).body;
+    expect(run!.config).toEqual(first);
+    await finish(run!.id);
+
+    const second = { provider: 'gemini', model: 'g' };
+    const next = await post(`/sessions/${session!.id}/messages`, {
+      message: 'go',
+      mode: 'edits',
+      config: second,
+    });
+    expect(next.status).toBe(201);
+    expect(next.body.run!.config).toEqual(second);
+    await finish(next.body.run!.id);
+
+    const last = await post(`/sessions/${session!.id}/messages`, { message: 'again' });
+    expect(last.body.run!.config).toEqual(second);
+    const turns = (await api(`/sessions/${session!.id}`)).body.session!.turns as ApiRun[];
+    expect(turns[0]!.config).toEqual(first);
+  });
+
+  it('refuses a level or speed the listed model does not have', async () => {
+    await publishModels(db, 'codex', [{ id: 'gpt-x', label: 'GPT-X', efforts: ['low'] }]);
+    expect((await api('/models')).body.models).toEqual({
+      codex: [{ id: 'gpt-x', label: 'GPT-X', efforts: ['low'] }],
+    });
+    const ask = (config: object) =>
+      post('/sessions', { ...start, config: { engine: 'codex', model: 'gpt-x', ...config } });
+    expect((await ask({ effort: 'ultra' })).body.message).toBe(
+      'GPT-X has no ultra reasoning level',
+    );
+    expect((await ask({ fast: true })).status).toBe(400);
+    expect((await ask({ effort: 'low"\nx=1' })).status).toBe(400);
+    const { status, body } = await ask({ effort: 'low' });
+    expect(status).toBe(201);
+    await finish(body.run!.id);
+    const again = await post(`/sessions/${body.session!.id}/messages`, {
+      message: 'go',
+      config: { engine: 'codex', model: 'gpt-x', effort: 'max' },
+    });
+    expect(again.status).toBe(400);
+    await withdrawModels(db, 'codex');
+  });
+
+  it('saves a provider key once the provider accepts it, and never gives it back', async () => {
+    const put = (apiKey: string, provider = 'openai') =>
+      api(`/provider-keys/${provider}`, { method: 'PUT', body: JSON.stringify({ apiKey }) });
+    const refused = await put('bad-0123456789abcdef');
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body)).not.toContain('0123456789');
+    expect((await put('down-0123456789abcdef')).status).toBe(502);
+    expect((await put('good key with spaces')).status).toBe(400);
+    expect((await put('good-0123456789abcdef', 'codex')).status).toBe(400);
+    expect((await api('/provider-keys')).body).toEqual({ keys: [], canSave: true });
+
+    const saved = await put('good-0123456789abcdef');
+    expect(saved.status).toBe(200);
+    const listed = await api('/provider-keys');
+    expect(listed.body.keys).toMatchObject([{ provider: 'openai', last4: 'cdef' }]);
+    expect(JSON.stringify([saved.body, listed.body])).not.toContain('0123456789');
+    expect(await openProviderKey(db, box, DEFAULT_TENANT_ID, 'openai')).toMatchObject({
+      apiKey: 'good-0123456789abcdef',
+    });
+    expect((await api('/models')).body.models).toMatchObject({ openai: [{ id: 'm' }] });
+    const asked = await post('/sessions', {
+      ...start,
+      config: { provider: 'openai', model: 'm', effort: 'max' },
+    });
+    expect(asked.body.message).toBe('M has no max reasoning level');
+
+    const remove = () => api('/provider-keys/openai', { method: 'DELETE' });
+    expect((await remove()).status).toBe(200);
+    expect((await remove()).status).toBe(404);
+    expect((await api('/models')).body.models).toEqual({});
   });
 
   it('validates input and reports unknown sessions', async () => {

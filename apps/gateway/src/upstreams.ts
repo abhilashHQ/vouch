@@ -5,7 +5,7 @@ import type { Upstreams } from './gateway.ts';
 /**
  * Real providers from packages/llm, one per lane and model, keyed from the env var the lane names.
  * Mock lanes take LLM_MOCK_SCRIPT and LLM_MOCK_LATENCY_MS, and get a fresh provider per call so
- * the mock's call log doesn't grow for the life of the process.
+ * the mock's call log doesn't grow for the life of the process. A saved key is never cached.
  */
 export function providerUpstreams(
   lanes: readonly LaneConfig[],
@@ -22,8 +22,17 @@ export function providerUpstreams(
     : undefined;
   const cache = new Map<string, LLMProvider>();
 
-  return (lane, model) => {
+  return (lane, model, ownKey) => {
     if (lane.provider === 'mock') return createProvider({ ...mock!, model });
+    if (ownKey) {
+      return createProvider({
+        provider: lane.provider,
+        model,
+        apiKey: ownKey,
+        baseURL: undefined,
+        timeoutMs,
+      });
+    }
     const key = `${lane.name}\0${model}`;
     let provider = cache.get(key);
     if (!provider) {

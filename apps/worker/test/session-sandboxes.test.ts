@@ -30,6 +30,7 @@ function entry(sessionId: string, over: Partial<KeptSandbox> = {}): KeptSandbox 
     baseId: null,
     diffHash: diffHash(''),
     depsPrint: 'p',
+    online: true,
     onKilled: { current: () => {} },
     createdAt: Date.now(),
     ...over,

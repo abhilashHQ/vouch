@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: join(process.cwd(), '../..'),
   cacheComponents: true,
+  // Their arguments include the API keys saved in Settings.
+  logging: { serverFunctions: false },
   devIndicators: { position: 'bottom-right' },
   partialPrefetching: true,
   turbopack: {

@@ -1,6 +1,7 @@
 import type { Finding } from '@tarebox/checks';
 import type {
   ApprovalStatus,
+  ModelOption,
   PhaseTiming,
   PublishState,
   RunMode,
@@ -88,6 +89,8 @@ export const tenantInstallations = pgTable('tenant_installations', {
     .notNull()
     .references(() => tenants.id),
   installationId: bigint('installation_id', { mode: 'number' }).primaryKey(),
+  /** Kept so a link whose installation is gone from GitHub can still be named. */
+  accountLogin: text('account_login'),
 });
 
 export const runStatus = pgEnum('run_status', [
@@ -304,6 +307,31 @@ export const settings = pgTable('settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** What the deployment's own logins and keys can run, written by whoever holds them (ADR 0021). */
+export const modelCatalog = pgTable('model_catalog', {
+  provider: text('provider').primaryKey(),
+  models: jsonb('models').$type<ModelOption[]>().notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** A workspace's own provider keys, encrypted with KEY_ENCRYPTION_SECRET (ADR 0021). */
+export const providerKeys = pgTable(
+  'provider_keys',
+  {
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => tenants.id),
+    provider: text('provider').notNull(),
+    /** New on every save, so a replaced key starts with a fresh gateway lane. */
+    id: uuid('id').notNull().defaultRandom(),
+    sealed: text('sealed').notNull(),
+    last4: text('last4').notNull(),
+    models: jsonb('models').$type<ModelOption[]>().notNull(),
+    savedAt: timestamp('saved_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.tenantId, t.provider] })],
+);
+
 /** Model spend per tenant per UTC day: settled and held by in-flight calls (ADR 0019). */
 export const tenantUsage = pgTable(
   'tenant_usage',
@@ -399,6 +427,8 @@ export const schema = {
   approvals,
   runJournal,
   settings,
+  modelCatalog,
+  providerKeys,
   tenantUsage,
   llmReservations,
   llmCalls,

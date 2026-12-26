@@ -31,15 +31,15 @@ console.log(textOf(res.content), res.usage, res.stopReason);
 
 ## API
 
-| Export                                                                            | What it does                                                                                |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `loadLLMConfig(env?)` / `createProvider(config)`                                  | Env → validated config → provider.                                                          |
-| `createAnthropicProvider`, `createOpenAICompatibleProvider`, `createMockProvider` | Build a provider directly.                                                                  |
-| `withRetry(provider, opts)`                                                       | Retries transient failures; see below.                                                      |
-| `LLMError`                                                                        | Every provider error is mapped to this, with `kind`, `status`, `retryable`, `retryAfterMs`. |
-| `retryAfterMs(headers)`, `retryDelayFromBody(body, message)`                      | How `retryAfterMs` is found: headers first, then the error body.                            |
-| `textOf`, `toolCalls`, `emptyUsage`                                               | Small helpers over content blocks.                                                          |
-| Types (`Message`, `ContentBlock`, `ToolSpec`, …)                                  | All public types live in `src/types.ts`.                                                    |
+| Export                                                                                                    | What it does                                                                                |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `loadLLMConfig(env?)` / `createProvider(config)`                                                          | Env → validated config → provider.                                                          |
+| `createAnthropicProvider`, `createOpenAIProvider`, `createOpenAICompatibleProvider`, `createMockProvider` | Build a provider directly.                                                                  |
+| `withRetry(provider, opts)`                                                                               | Retries transient failures; see below.                                                      |
+| `LLMError`                                                                                                | Every provider error is mapped to this, with `kind`, `status`, `retryable`, `retryAfterMs`. |
+| `retryAfterMs(headers)`, `retryDelayFromBody(body, message)`                                              | How `retryAfterMs` is found: headers first, then the error body.                            |
+| `textOf`, `toolCalls`, `emptyUsage`                                                                       | Small helpers over content blocks.                                                          |
+| Types (`Message`, `ContentBlock`, `ToolSpec`, …)                                                          | All public types live in `src/types.ts`.                                                    |
 
 ## Design notes
 

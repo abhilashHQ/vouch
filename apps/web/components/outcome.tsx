@@ -15,6 +15,7 @@ const TITLES: Record<string, string> = {
   clone_failed: "Couldn't clone the repository",
   setup_failed: "The dependencies didn't install",
   codex_failed: 'Codex returned an error',
+  llm_auth: "There's no working API key for this model",
   plan_changed_files: 'A Plan turn changed files, so it was thrown away',
 };
 
@@ -42,6 +43,7 @@ export function Outcome({ run }: { run: Run }) {
 
   const limit = run.failureKind === 'budget' || run.failureKind === 'max_steps';
   const moved = run.failureKind === 'apply_failed';
+  const keyless = run.failureKind === 'llm_auth';
   return (
     <Note
       tone={limit ? 'wait' : 'bad'}
@@ -51,14 +53,21 @@ export function Outcome({ run }: { run: Run }) {
       <p>
         {moved
           ? 'Was its pull request merged? A new chat starts from the branch as it is now.'
-          : !run.repoUrl
-            ? 'Reply to try again.'
-            : run.diff !== null
-              ? 'Its changes so far are kept. Reply to continue.'
-              : "This turn's edits weren't saved. Reply to try again."}
+          : keyless
+            ? 'Check the key in settings, or reply with another model.'
+            : !run.repoUrl
+              ? 'Reply to try again.'
+              : run.diff !== null
+                ? 'Its changes so far are kept. Reply to continue.'
+                : "This turn's edits weren't saved. Reply to try again."}
       </p>
       {run.failureDetail && !limit && (
         <Output className="max-h-56 whitespace-pre-wrap">{plainOutput(run.failureDetail)}</Output>
+      )}
+      {keyless && (
+        <Link href="/settings" className={`${button('secondary')} justify-self-start`}>
+          Open settings
+        </Link>
       )}
       {moved && (
         <Link href="/chat" className={`${button('secondary')} justify-self-start`}>

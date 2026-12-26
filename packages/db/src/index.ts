@@ -16,10 +16,13 @@ export {
   createTenant,
   ensureDefaultKey,
   installationIds,
+  linkInstallation,
+  listInstallations,
   listTenants,
   tenantById,
   tenantByName,
   tenantForKey,
+  unlinkInstallation,
 } from './tenants.ts';
 export {
   addTurn,
@@ -43,6 +46,16 @@ export {
   type Refusal,
 } from './sessions.ts';
 export { appendRunEvents, listRunEvents } from './events.ts';
+export { listModels, publishModels, withdrawModels } from './catalog.ts';
+export {
+  keyBox,
+  listProviderKeys,
+  modelsFor,
+  openProviderKey,
+  removeProviderKey,
+  saveProviderKey,
+  type KeyBox,
+} from './provider-keys.ts';
 export { getSettings, saveSettings } from './settings.ts';
 export {
   createApproval,
